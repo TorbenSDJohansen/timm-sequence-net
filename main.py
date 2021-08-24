@@ -72,7 +72,8 @@ parser = argparse.ArgumentParser(description='PyTorch ImageNet Training')
 
 # Dataset / Model parameters
 parser.add_argument('data_dir', metavar='DIR',
-                    help='path to dataset')
+                    help='path to dataset',
+                    default='W:/BDADSharedData/tsdj-transfer/ImageNet')
 parser.add_argument('--dataset', '-d', metavar='NAME', default='',
                     help='dataset type (default: ImageFolder/ImageTar if empty)')
 parser.add_argument('--train-split', metavar='NAME', default='train',
