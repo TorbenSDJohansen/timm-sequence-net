@@ -62,7 +62,7 @@ from timm.scheduler import create_scheduler
 from timmsn.loss import SequenceCrossEntropy
 from timmsn.data.parsers import ParserSequenceNet
 from timmsn.utils import prepare_labels, prepare_fnames
-# TODO model creation - including using new head. Maybe extend timm.models.create_model
+from timmsn.models import custom_create_model
 
 # data imports
 from model_settings import MODEL_SETTINGS
@@ -314,6 +314,9 @@ parser.add_argument('--log-wandb', action='store_true', default=False,
 # SequenceNet extensions
 parser.add_argument('--sequence-loss', action='store_true', default=False,
                     help='Use sequence cross entropy. Use with sequence data and models.')
+parser.add_argument('--output-sizes', type=int, default=None, nargs='+',
+                    help='Output sizes of sequence. If not None, uses SequenceNet.')
+
 
 def _parse_args():
     # Do we have a config file to parse?
@@ -334,7 +337,6 @@ def _parse_args():
 
 def _setup_custom_dataset_parser(args):
     print(f'Setting up SequenceNet-style custom dataset {args.dataset}!')
-    # args.dataset = 'imagenet.base'
     data_info_train = MODEL_SETTINGS[args.dataset].get_partial_data_info('train')
     data_info_test = MODEL_SETTINGS[args.dataset].get_partial_data_info('test')
 
@@ -364,6 +366,7 @@ def _setup_custom_dataset_parser(args):
 def main(): # pylint: disable=R0914, R0912, R0915, C0116
     setup_default_logging()
     args, args_text = _parse_args()
+    # args.dataset = 'imagenet.base'; args.output_sizes = [1000]
 
     parser_train = parser_test = None
     if args.dataset in MODEL_SETTINGS.keys():
@@ -413,8 +416,9 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
     random_seed(args.seed, args.rank)
 
-    model = create_model(
+    model = custom_create_model(
         args.model,
+        output_sizes=args.output_sizes, # new argument from timm.models.create_model
         pretrained=args.pretrained,
         num_classes=args.num_classes,
         drop_rate=args.drop,
@@ -427,7 +431,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         bn_eps=args.bn_eps,
         scriptable=args.torchscript,
         checkpoint_path=args.initial_checkpoint)
-    if args.num_classes is None:
+    if args.num_classes is None and args.output_sizes is None:
         assert hasattr(model, 'num_classes'), 'Model must have `num_classes` attr if not set on cmd line/config.'
         args.num_classes = model.num_classes  # FIXME handle model default vs config num_classes more elegantly
 
