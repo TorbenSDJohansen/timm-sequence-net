@@ -25,7 +25,7 @@ def _explode_settings(settings: dict) -> dict:
 
 
 MODEL_SETTINGS = _explode_settings({
-    'weight': imagenet.SETTINGS,
+    'imagenet': imagenet.SETTINGS,
     })
 
 assert len(MODEL_SETTINGS.values()) == len(set(MODEL_SETTINGS.values()))

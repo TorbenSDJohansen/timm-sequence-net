@@ -101,9 +101,9 @@ parser.add_argument('-c', '--config', default='', type=str, metavar='FILE',
 parser = argparse.ArgumentParser(description='PyTorch ImageNet Training')
 
 # Dataset / Model parameters
-parser.add_argument('data_dir', metavar='DIR',
-                    help='path to dataset',
-                    default='W:/BDADSharedData/tsdj-transfer/ImageNet')
+parser.add_argument('--data_dir', metavar='DIR', # FIXME consider if --
+                    default='W:/BDADSharedData/tsdj-transfer/ImageNet',
+                    help='path to dataset')
 parser.add_argument('--dataset', '-d', metavar='NAME', default='',
                     help='dataset type (default: ImageFolder/ImageTar if empty)')
 parser.add_argument('--train-split', metavar='NAME', default='train',
@@ -332,13 +332,42 @@ def _parse_args():
     return args, args_text
 
 
-def _setup_custom_dataset(args):
-    pass
+def _setup_custom_dataset_parser(args):
+    print(f'Setting up SequenceNet-style custom dataset {args.dataset}!')
+    # args.dataset = 'imagenet.base'
+    data_info_train = MODEL_SETTINGS[args.dataset].get_partial_data_info('train')
+    data_info_test = MODEL_SETTINGS[args.dataset].get_partial_data_info('test')
+
+    labels_raw_train=prepare_labels(
+        cells=data_info_train['cells'],
+        root_labels=data_info_train['root_labels'],
+        root_images=data_info_train['root_images'],
+        )
+    labels_raw_test=prepare_labels(
+        cells=data_info_test['cells'],
+        root_labels=data_info_test['root_labels'],
+        root_images=data_info_test['root_images'],
+        )
+
+    parser_train = ParserSequenceNet(
+        labels_raw=labels_raw_train,
+        transform_to_label=data_info_train['transform_label'],
+        )
+    parser_test = ParserSequenceNet(
+        labels_raw=labels_raw_test,
+        transform_to_label=data_info_test['transform_label'],
+        )
+
+    return parser_train, parser_test
 
 
 def main(): # pylint: disable=R0914, R0912, R0915, C0116
     setup_default_logging()
     args, args_text = _parse_args()
+
+    parser_train = parser_test = None
+    if args.dataset in MODEL_SETTINGS.keys():
+        parser_train, parser_test = _setup_custom_dataset_parser(args)
 
     if args.log_wandb:
         if has_wandb:
@@ -506,15 +535,15 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     if args.local_rank == 0:
         _logger.info('Scheduled epochs: {}'.format(num_epochs))
 
-    # TODO first argument should be a parser of type ParserSequenceNet
-
     # create the train and eval datasets
     dataset_train = create_dataset(
-        args.dataset,
+        parser_train or args.dataset,
         root=args.data_dir, split=args.train_split, is_training=True,
         batch_size=args.batch_size, repeats=args.epoch_repeats)
     dataset_eval = create_dataset(
-        args.dataset, root=args.data_dir, split=args.val_split, is_training=False, batch_size=args.batch_size)
+        parser_test or args.dataset,
+        root=args.data_dir, split=args.val_split, is_training=False,
+        batch_size=args.batch_size)
 
     # setup mixup / cutmix
     collate_fn = None
