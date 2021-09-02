@@ -366,7 +366,7 @@ def _setup_custom_dataset_parser(args):
 def main(): # pylint: disable=R0914, R0912, R0915, C0116
     setup_default_logging()
     args, args_text = _parse_args()
-    # args.dataset = 'imagenet.base'; args.output_sizes = [1000]
+    # args.dataset = 'imagenet.base'; args.output_sizes = [1000]; args.sequence_loss=True
 
     parser_train = parser_test = None
     if args.dataset in MODEL_SETTINGS.keys():
