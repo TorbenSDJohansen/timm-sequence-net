@@ -54,8 +54,12 @@ from timm.loss import LabelSmoothingCrossEntropy, SoftTargetCrossEntropy, JsdCro
 from timm.optim import create_optimizer_v2, optimizer_kwargs
 from timm.scheduler import create_scheduler
 
-# timmsn import
+# timmsn imports
 from timmsn.loss import SequenceCrossEntropy
+from timmsn.data.parsers import ParserSequenceNet
+
+# data imports
+from model_settings import MODEL_SETTINGS
 
 try:
     from apex import amp
@@ -488,6 +492,8 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
     if args.local_rank == 0:
         _logger.info('Scheduled epochs: {}'.format(num_epochs))
+
+    # TODO first argument should be a parser of type ParserSequenceNet
 
     # create the train and eval datasets
     dataset_train = create_dataset(
