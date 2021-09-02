@@ -57,6 +57,7 @@ from timm.scheduler import create_scheduler
 # timmsn imports
 from timmsn.loss import SequenceCrossEntropy
 from timmsn.data.parsers import ParserSequenceNet
+from timmsn.utils import prepare_labels, prepare_fnames
 # TODO model creation - including using new head. Maybe extend timm.models.create_model
 
 # data imports
