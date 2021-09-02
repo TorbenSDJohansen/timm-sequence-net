@@ -57,6 +57,7 @@ from timm.scheduler import create_scheduler
 # timmsn imports
 from timmsn.loss import SequenceCrossEntropy
 from timmsn.data.parsers import ParserSequenceNet
+# TODO model creation - including using new head. Maybe extend timm.models.create_model
 
 # data imports
 from model_settings import MODEL_SETTINGS
@@ -305,6 +306,9 @@ parser.add_argument('--torchscript', dest='torchscript', action='store_true',
 parser.add_argument('--log-wandb', action='store_true', default=False,
                     help='log training and validation metrics to wandb')
 
+# SequenceNet extensions
+parser.add_argument('--sequence-loss', action='store_true', default=False,
+                    help='Use sequence cross entropy. Use with sequence data and models.')
 
 def _parse_args():
     # Do we have a config file to parse?
@@ -570,7 +574,10 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     )
 
     # setup loss function
-    if args.jsd:
+
+    if args.sequence_loss:
+        train_loss_fn = SequenceCrossEntropy().cuda()
+    elif args.jsd:
         assert num_aug_splits > 1  # JSD only valid with aug splits set
         train_loss_fn = JsdCrossEntropy(num_splits=num_aug_splits, smoothing=args.smoothing).cuda()
     elif mixup_active:
@@ -580,7 +587,11 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         train_loss_fn = LabelSmoothingCrossEntropy(smoothing=args.smoothing).cuda()
     else:
         train_loss_fn = nn.CrossEntropyLoss().cuda()
-    validate_loss_fn = nn.CrossEntropyLoss().cuda()
+
+    if args.sequence_loss:
+        validate_loss_fn = SequenceCrossEntropy().cuda()
+    else:
+        validate_loss_fn = nn.CrossEntropyLoss().cuda()
 
     # setup checkpoint saver and eval metric tracking
     eval_metric = args.eval_metric
