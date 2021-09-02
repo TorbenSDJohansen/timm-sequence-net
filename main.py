@@ -14,14 +14,17 @@ NVIDIA CUDA specific speedups adopted from NVIDIA Apex examples
 
 Hacked together by / Copyright 2020 Ross Wightman (https://github.com/rwightman)
 """
+
 import argparse
 import time
-import yaml
 import os
 import logging
+
 from collections import OrderedDict
 from contextlib import suppress
 from datetime import datetime
+
+import yaml
 
 import torch
 import torch.nn as nn
@@ -31,11 +34,25 @@ from torch.nn.parallel import DistributedDataParallel as NativeDDP
 from timm.data import create_dataset, create_loader, resolve_data_config, Mixup, FastCollateMixup, AugMixDataset
 from timm.models import create_model, safe_model_name, resume_checkpoint, load_checkpoint,\
     convert_splitbn_model, model_parameters
-from timm.utils import *
+from timm.utils import (
+    # adaptive_clip_grad,
+    CheckpointSaver,
+    dispatch_clip_grad,
+    ApexScaler, NativeScaler,
+    distribute_bn, reduce_tensor,
+    # set_jit_legacy,
+    setup_default_logging, # FormatterNoInfo,
+    AverageMeter, accuracy,
+    # natural_key, add_bool_arg,
+    # unwrap_model, get_state_dict,
+    # ModelEma,
+    ModelEmaV2,
+    random_seed,
+    update_summary, get_outdir,
+    )
 from timm.loss import LabelSmoothingCrossEntropy, SoftTargetCrossEntropy, JsdCrossEntropy
 from timm.optim import create_optimizer_v2, optimizer_kwargs
 from timm.scheduler import create_scheduler
-from timm.utils import ApexScaler, NativeScaler
 
 # timmsn import
 from timmsn.loss import SequenceCrossEntropy
@@ -58,7 +75,7 @@ except AttributeError:
 try:
     import wandb
     has_wandb = True
-except ImportError: 
+except ImportError:
     has_wandb = False
 
 torch.backends.cudnn.benchmark = True
@@ -181,7 +198,7 @@ parser.add_argument('--vflip', type=float, default=0.,
 parser.add_argument('--color-jitter', type=float, default=0.4, metavar='PCT',
                     help='Color jitter factor (default: 0.4)')
 parser.add_argument('--aa', type=str, default=None, metavar='NAME',
-                    help='Use AutoAugment policy. "v0" or "original". (default: None)'),
+                    help='Use AutoAugment policy. "v0" or "original". (default: None)')
 parser.add_argument('--aug-splits', type=int, default=0,
                     help='Number of augmentation splits (default: 0, valid: 0 or >=2)')
 parser.add_argument('--jsd', action='store_true', default=False,
@@ -302,17 +319,17 @@ def _parse_args():
     return args, args_text
 
 
-def main():
+def main(): # pylint: disable=R0914, R0912, R0915, C0116
     setup_default_logging()
     args, args_text = _parse_args()
-    
+
     if args.log_wandb:
         if has_wandb:
             wandb.init(project=args.experiment, config=args)
-        else: 
+        else:
             _logger.warning("You've requested to log metrics to wandb but package not found. "
                             "Metrics not being logged to wandb, try `pip install wandb`")
-             
+
     args.prefetcher = not args.no_prefetcher
     args.distributed = False
     if 'WORLD_SIZE' in os.environ:
@@ -388,7 +405,7 @@ def main():
     # move model to GPU, enable channels last layout if set
     model.cuda()
     if args.channels_last:
-        model = model.to(memory_format=torch.channels_last)
+        model = model.to(memory_format=torch.channels_last) # pylint: disable=E1101
 
     # setup synchronized BatchNorm for distributed training
     if args.distributed and args.sync_bn:
@@ -626,7 +643,7 @@ def main():
         _logger.info('*** Best metric: {0} (epoch {1})'.format(best_metric, best_epoch))
 
 
-def train_one_epoch(
+def train_one_epoch( # pylint: disable=R0913, R0914, R0912, R0915, C0116
         epoch, model, loader, optimizer, loss_fn, args,
         lr_scheduler=None, saver=None, output_dir=None, amp_autocast=suppress,
         loss_scaler=None, model_ema=None, mixup_fn=None):
@@ -655,7 +672,7 @@ def train_one_epoch(
             if mixup_fn is not None:
                 input, target = mixup_fn(input, target)
         if args.channels_last:
-            input = input.contiguous(memory_format=torch.channels_last)
+            input = input.contiguous(memory_format=torch.channels_last) # pylint: disable=E1101
 
         with amp_autocast():
             output = model(input)
@@ -734,7 +751,7 @@ def train_one_epoch(
     return OrderedDict([('loss', losses_m.avg)])
 
 
-def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix=''):
+def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix=''): # pylint: disable=R0913, R0914, C0116
     batch_time_m = AverageMeter()
     losses_m = AverageMeter()
     top1_m = AverageMeter()
@@ -751,7 +768,7 @@ def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='')
                 input = input.cuda()
                 target = target.cuda()
             if args.channels_last:
-                input = input.contiguous(memory_format=torch.channels_last)
+                input = input.contiguous(memory_format=torch.channels_last) # pylint: disable=E1101
 
             with amp_autocast():
                 output = model(input)
