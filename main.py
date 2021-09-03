@@ -36,8 +36,14 @@ import torchvision.utils
 from torch.nn.parallel import DistributedDataParallel as NativeDDP
 
 from timm.data import create_dataset, create_loader, resolve_data_config, Mixup, FastCollateMixup, AugMixDataset
-from timm.models import create_model, safe_model_name, resume_checkpoint, load_checkpoint,\
-    convert_splitbn_model, model_parameters
+from timm.models import (
+    # create_model,
+    safe_model_name,
+    resume_checkpoint,
+    load_checkpoint,
+    convert_splitbn_model,
+    model_parameters,
+    )
 from timm.utils import (
     # adaptive_clip_grad,
     CheckpointSaver,
@@ -61,7 +67,11 @@ from timm.scheduler import create_scheduler
 # timmsn imports
 from timmsn.loss import SequenceCrossEntropy
 from timmsn.data.parsers import ParserSequenceNet
-from timmsn.utils import prepare_labels, prepare_fnames
+from timmsn.utils import (
+    prepare_labels,
+    # prepare_fnames,
+    sequence_accuracy,
+    )
 from timmsn.models import custom_create_model
 
 # data imports
@@ -340,12 +350,12 @@ def _setup_custom_dataset_parser(args):
     data_info_train = MODEL_SETTINGS[args.dataset].get_partial_data_info('train')
     data_info_test = MODEL_SETTINGS[args.dataset].get_partial_data_info('test')
 
-    labels_raw_train=prepare_labels(
+    labels_raw_train = prepare_labels(
         cells=data_info_train['cells'],
         root_labels=data_info_train['root_labels'],
         root_images=data_info_train['root_images'],
         )
-    labels_raw_test=prepare_labels(
+    labels_raw_test = prepare_labels(
         cells=data_info_test['cells'],
         root_labels=data_info_test['root_labels'],
         root_images=data_info_test['root_images'],
@@ -367,6 +377,8 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     setup_default_logging()
     args, args_text = _parse_args()
     # args.dataset = 'imagenet.base'; args.output_sizes = [1000]; args.sequence_loss=True
+    # args.batch_size = 256; args.output = r'Z:\faellesmappe\tsdj\ImageNet'
+    # args.model = 'seresnext26t_32x4d'
 
     parser_train = parser_test = None
     if args.dataset in MODEL_SETTINGS.keys():
@@ -635,6 +647,12 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     else:
         validate_loss_fn = nn.CrossEntropyLoss().cuda()
 
+    # setup accuracy function
+    if args.sequence_loss:
+        validate_accuracy_fn = sequence_accuracy
+    else:
+        validate_accuracy_fn = accuracy
+
     # setup checkpoint saver and eval metric tracking
     eval_metric = args.eval_metric
     best_metric = None
@@ -673,7 +691,8 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
                     _logger.info("Distributing BatchNorm running means and vars")
                 distribute_bn(model, args.world_size, args.dist_bn == 'reduce')
 
-            eval_metrics = validate(model, loader_eval, validate_loss_fn, args, amp_autocast=amp_autocast)
+            eval_metrics = validate(model, loader=loader_eval, loss_fn=validate_loss_fn, args=args, amp_autocast=amp_autocast,
+                                    accuracy_fn=validate_accuracy_fn)
 
             if model_ema is not None and not args.model_ema_force_cpu:
                 if args.distributed and args.dist_bn in ('broadcast', 'reduce'):
@@ -810,7 +829,7 @@ def train_one_epoch( # pylint: disable=R0913, R0914, R0912, R0915, C0116
     return OrderedDict([('loss', losses_m.avg)])
 
 
-def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix=''): # pylint: disable=R0913, R0914, C0116
+def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='', accuracy_fn=accuracy): # pylint: disable=R0913, R0914, C0116
     batch_time_m = AverageMeter()
     losses_m = AverageMeter()
     top1_m = AverageMeter()
@@ -831,8 +850,8 @@ def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='')
 
             with amp_autocast():
                 output = model(input)
-            if isinstance(output, (tuple, list)):
-                output = output[0]
+            # if isinstance(output, (tuple, list)): # FIXME keep, but not if SequenceNet approach
+            #     output = output[0]
 
             # augmentation reduction
             reduce_factor = args.tta
@@ -841,7 +860,7 @@ def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='')
                 target = target[0:target.size(0):reduce_factor]
 
             loss = loss_fn(output, target)
-            acc1, acc5 = accuracy(output, target, topk=(1, 5))
+            acc1, acc5 = accuracy_fn(output, target, topk=(1, 5))
 
             if args.distributed:
                 reduced_loss = reduce_tensor(loss.data, args.world_size)
@@ -853,8 +872,10 @@ def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='')
             torch.cuda.synchronize()
 
             losses_m.update(reduced_loss.item(), input.size(0))
-            top1_m.update(acc1.item(), output.size(0))
-            top5_m.update(acc5.item(), output.size(0))
+            # top1_m.update(acc1.item(), output.size(0))
+            # top5_m.update(acc5.item(), output.size(0))
+            top1_m.update(acc1.item(), target.size(0))
+            top5_m.update(acc5.item(), target.size(0))
 
             batch_time_m.update(time.time() - end)
             end = time.time()
