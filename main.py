@@ -81,34 +81,34 @@ try:
     from apex import amp
     from apex.parallel import DistributedDataParallel as ApexDDP
     from apex.parallel import convert_syncbn_model
-    has_apex = True
+    has_apex = True # pylint: disable=C0103
 except ImportError:
-    has_apex = False
+    has_apex = False # pylint: disable=C0103
 
-has_native_amp = False
+has_native_amp = False # pylint: disable=C0103
 try:
     if getattr(torch.cuda.amp, 'autocast') is not None:
-        has_native_amp = True
+        has_native_amp = True # pylint: disable=C0103
 except AttributeError:
     pass
 
 try:
     import wandb
-    has_wandb = True
+    has_wandb = True # pylint: disable=C0103
 except ImportError:
-    has_wandb = False
+    has_wandb = False # pylint: disable=C0103
 
 torch.backends.cudnn.benchmark = True
-_logger = logging.getLogger('train')
+_logger = logging.getLogger('train') # pylint: disable=C0103
 
 # The first arg parser parses out only the --config argument, this argument is used to
 # load a yaml file containing key-values that override the defaults for the main parser below
-config_parser = parser = argparse.ArgumentParser(description='Training Config', add_help=False)
+config_parser = parser = argparse.ArgumentParser(description='Training Config', add_help=False) # pylint: disable=C0103
 parser.add_argument('-c', '--config', default='', type=str, metavar='FILE',
                     help='YAML config file specifying default arguments')
 
 
-parser = argparse.ArgumentParser(description='PyTorch ImageNet Training')
+parser = argparse.ArgumentParser(description='PyTorch ImageNet Training') # pylint: disable=C0103
 
 # Dataset / Model parameters
 parser.add_argument('--data_dir', metavar='DIR', # FIXME consider if --
@@ -332,7 +332,7 @@ def _parse_args():
     # Do we have a config file to parse?
     args_config, remaining = config_parser.parse_known_args()
     if args_config.config:
-        with open(args_config.config, 'r') as f:
+        with open(args_config.config, 'r') as f: # pylint: disable=C0103
             cfg = yaml.safe_load(f)
             parser.set_defaults(**cfg)
 
@@ -673,7 +673,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         saver = CheckpointSaver(
             model=model, optimizer=optimizer, args=args, model_ema=model_ema, amp_scaler=loss_scaler,
             checkpoint_dir=output_dir, recovery_dir=output_dir, decreasing=decreasing, max_history=args.checkpoint_hist)
-        with open(os.path.join(output_dir, 'args.yaml'), 'w') as f:
+        with open(os.path.join(output_dir, 'args.yaml'), 'w') as f: # pylint: disable=C0103
             f.write(args_text)
 
     try:
@@ -742,7 +742,7 @@ def train_one_epoch( # pylint: disable=R0913, R0914, R0912, R0915, C0116
     end = time.time()
     last_idx = len(loader) - 1
     num_updates = epoch * len(loader)
-    for batch_idx, (input, target) in enumerate(loader):
+    for batch_idx, (input, target) in enumerate(loader): # pylint: disable=W0622
         last_batch = batch_idx == last_idx
         data_time_m.update(time.time() - end)
         if not args.prefetcher:
@@ -782,7 +782,7 @@ def train_one_epoch( # pylint: disable=R0913, R0914, R0912, R0915, C0116
         batch_time_m.update(time.time() - end)
         if last_batch or batch_idx % args.log_interval == 0:
             lrl = [param_group['lr'] for param_group in optimizer.param_groups]
-            lr = sum(lrl) / len(lrl)
+            lr = sum(lrl) / len(lrl) # pylint: disable=C0103
 
             if args.distributed:
                 reduced_loss = reduce_tensor(loss.data, args.world_size)
@@ -840,7 +840,7 @@ def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='',
     end = time.time()
     last_idx = len(loader) - 1
     with torch.no_grad():
-        for batch_idx, (input, target) in enumerate(loader):
+        for batch_idx, (input, target) in enumerate(loader): # pylint: disable=W0622
             last_batch = batch_idx == last_idx
             if not args.prefetcher:
                 input = input.cuda()
