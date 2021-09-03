@@ -9,3 +9,6 @@
 2) Several data augmentation techniques/regularizations need to be changed, such as MixUp:
     * -> These can potentially be changed, i.e. MixUp seperately for each element of sequence.
 3) How to perform predictions? Need to grab part of the PredictDataset code..
+4) SequenceNet-style datasets and models integration. Probably two methods:
+    * Only dataset info - MAYBE include image size, potentially let both options be available.
+    * Dataset and some model info: But how much and how to transfer? Some things are easy though..
