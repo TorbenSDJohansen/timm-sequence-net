@@ -376,9 +376,9 @@ def _setup_custom_dataset_parser(args):
 def main(): # pylint: disable=R0914, R0912, R0915, C0116
     setup_default_logging()
     args, args_text = _parse_args()
-    # args.dataset = 'imagenet.base'; args.output_sizes = [1000]; args.sequence_loss=True
-    # args.batch_size = 256; args.output = r'Z:\faellesmappe\tsdj\ImageNet'
-    # args.model = 'seresnext26t_32x4d'
+    # args.dataset = 'dc-manual.base'; args.output_sizes = [4, 10, 14, 11, 11, 11, 11]; args.sequence_loss=True
+    # args.batch_size = 256; args.output = r'Z:\faellesmappe\tsdj\DC-manual'
+    # args.model = 'seresnext26t_32x4d'; args.input_size = [3, 160, 352]
 
     parser_train = parser_test = None
     if args.dataset in MODEL_SETTINGS.keys():

@@ -12,3 +12,6 @@
 4) SequenceNet-style datasets and models integration. Probably two methods:
     * Only dataset info - MAYBE include image size, potentially let both options be available.
     * Dataset and some model info: But how much and how to transfer? Some things are easy though..
+5) Image transform defaults are not suitable: Crops small area, leaving out text, and hflips. Some ideas:
+    * Maybe use current, but with settings restricting these.
+    * Alternatively implement maybe "new" transform_factory.py more suitable. But this would integrate less well...
