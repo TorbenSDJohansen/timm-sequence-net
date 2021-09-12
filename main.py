@@ -378,7 +378,8 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     args, args_text = _parse_args()
     # args.dataset = 'dc-manual.base'; args.output_sizes = [4, 10, 14, 11, 11, 11, 11]; args.sequence_loss=True
     # args.batch_size = 256; args.output = r'Z:\faellesmappe\tsdj\DC-manual'
-    # args.model = 'seresnext26t_32x4d'; args.input_size = [3, 160, 352]
+    # args.model = 'seresnext26t_32x4d'; args.input_size = [3, 160, 352]; args.no_aug = True
+    # args.experiment = 'seresnext26t_32x4d-160-352-no-aug'; args.crop_pct = 1.0
 
     parser_train = parser_test = None
     if args.dataset in MODEL_SETTINGS.keys():
@@ -630,6 +631,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     # setup loss function
 
     if args.sequence_loss:
+        # TODO implement smoothing, simply using args.smoothing
         train_loss_fn = SequenceCrossEntropy().cuda()
     elif args.jsd:
         assert num_aug_splits > 1  # JSD only valid with aug splits set
