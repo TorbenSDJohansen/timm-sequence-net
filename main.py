@@ -700,7 +700,8 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
                 if args.distributed and args.dist_bn in ('broadcast', 'reduce'):
                     distribute_bn(model_ema, args.world_size, args.dist_bn == 'reduce')
                 ema_eval_metrics = validate(
-                    model_ema.module, loader_eval, validate_loss_fn, args, amp_autocast=amp_autocast, log_suffix=' (EMA)')
+                    model_ema.module, loader_eval, validate_loss_fn, args, amp_autocast=amp_autocast, log_suffix=' (EMA)',
+                    accuracy_fn=validate_accuracy_fn)
                 eval_metrics = ema_eval_metrics
 
             if lr_scheduler is not None:
