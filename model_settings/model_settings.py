@@ -9,7 +9,7 @@ add it to MODEL_SETTINGS.
 """
 
 
-from . import imagenet, dc_manual
+from . import imagenet, dc_manual, uscensus_names
 
 
 __all__ = ['MODEL_SETTINGS']
@@ -27,6 +27,7 @@ def _explode_settings(settings: dict) -> dict:
 MODEL_SETTINGS = _explode_settings({
     'imagenet': imagenet.SETTINGS,
     'dc-manual': dc_manual.SETTINGS,
+    'us-census': uscensus_names.SETTINGS,
     })
 
 assert len(MODEL_SETTINGS.values()) == len(set(MODEL_SETTINGS.values()))
