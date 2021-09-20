@@ -43,6 +43,21 @@ def _plot(metrics, runs, data, skip_first):
         plt.show()
 
 
+def _get_smoothed(series, smooth_window):
+    if isinstance(smooth_window, int):
+        return list(series.values[:(smooth_window - 1)]) + list(np.convolve(
+            series.values, np.ones(smooth_window), 'valid'
+            ) / smooth_window)
+    elif isinstance(smooth_window, float):
+        vals = series.values
+        new = [vals[0]]
+        for i in range(1, len(vals)):
+            new.append(new[i - 1] * smooth_window + (1 - smooth_window) * vals[i])
+        return new
+    else:
+        raise Exception
+
+
 def plot(
         root,
         metrics=None,
@@ -77,9 +92,7 @@ def plot(
         for metric in metrics:
             metric_smoothed = ''.join((metric, '_smooth'))
             for run in runs:
-                data[run][metric_smoothed] = list(data[run][metric].values[:(smooth_window - 1)]) + list(np.convolve(
-                    data[run][metric].values, np.ones(smooth_window), 'valid'
-                    ) / smooth_window)
+                data[run][metric_smoothed] = _get_smoothed(data[run][metric], smooth_window)
             metrics_smoothed.append(metric_smoothed)
         metrics.extend(metrics_smoothed)
 
@@ -87,7 +100,7 @@ def plot(
 
     appended = pd.concat(data.values())
     print(appended.groupby('run')['eval_top1'].max().sort_values())
-    if smooth_window is not None:
+    if smooth_window:
         print(appended.groupby('run')['eval_top1_smooth'].max().sort_values())
 
 
@@ -106,17 +119,20 @@ def main():
             'resnext50_32x4d-high-lr',
             'resnext50_32x4d-higher-lr',
             ],
-        skip_first=150,
-        smooth_window=10,
-        # include=[
-        #     'resnext50_32x4d-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
-        #     # 'resnext50_32x4d-160-352-rand-and-random-erase-jitter-dropout-droppath',
-        #     'resnet50',
-        #     # 'resnext50_32x4d-high-lr',
-        #     'resnext50_32x4d-low-lr',
-        #     # 'resnext50_32x4d-higher-lr',
-        #     'resnext50_32x4d-lower-lr',
-        #     ]
+        skip_first=10,
+        smooth_window=0.6,
+        include=[
+            # 'resnext50_32x4d-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
+            # 'resnext50_32x4d-160-352-rand-and-random-erase-jitter-dropout-droppath',
+            # 'resnet50',
+            # 'resnext50_32x4d-high-lr',
+            # 'resnext50_32x4d-low-lr',
+            # 'resnext50_32x4d-higher-lr',
+            # 'resnext50_32x4d-lower-lr',
+            'regnety_032-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
+            'efficientnetv2_rw_s-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
+            'efficientnetv2_rw_m-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
+            ],
         )
 
 
