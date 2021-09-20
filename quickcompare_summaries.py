@@ -14,45 +14,7 @@ import pandas as pd
 from matplotlib import pyplot as plt
 
 
-def plot(
-        root,
-        metrics=None,
-        exclude=None,
-        skip_first=0,
-        smooth_window: int = None,
-        include=None,
-        ):
-    if metrics is None:
-        metrics = ['eval_top1', 'eval_loss']
-
-    if include is None:
-        runs = [x for x in os.listdir(root) if os.path.isdir('/'.join((root, x)))]
-    else:
-        runs = include
-
-    if exclude:
-        runs = [x for x in runs if x not in exclude]
-
-    data = {
-        run: pd.read_csv('/'.join((root, run, 'summary.csv'))) for run in runs
-        }
-
-    for run in runs:
-        bad_idxs = data[run]['epoch'] == 'epoch'
-        data[run] = data[run][~bad_idxs]
-        data[run] = data[run].astype(float)
-
-    if smooth_window:
-        metrics_smoothed = []
-        for metric in metrics:
-            metric_smoothed = ''.join((metric, '_smooth'))
-            for run in runs:
-                data[run][metric_smoothed] = list(data[run][metric].values[:(smooth_window - 1)]) + list(np.convolve(
-                    data[run][metric].values, np.ones(smooth_window), 'valid'
-                    ) / smooth_window)
-            metrics_smoothed.append(metric_smoothed)
-        metrics.extend(metrics_smoothed)
-
+def _plot(metrics, runs, data, skip_first):
     for metric in metrics:
         minval = maxval = None
         for run in runs:
@@ -80,8 +42,48 @@ def plot(
         plt.legend()
         plt.show()
 
+
+def plot(
+        root,
+        metrics=None,
+        exclude=None,
+        skip_first=0,
+        smooth_window: int = None,
+        include=None,
+        ):
+    if metrics is None:
+        metrics = ['eval_top1', 'eval_loss']
+
+    if include is None:
+        runs = [x for x in os.listdir(root) if os.path.isdir('/'.join((root, x)))]
+    else:
+        runs = include
+
+    if exclude:
+        runs = [x for x in runs if x not in exclude]
+
+    data = {
+        run: pd.read_csv('/'.join((root, run, 'summary.csv'))) for run in runs
+        }
+
     for run in runs:
+        bad_idxs = data[run]['epoch'] == 'epoch'
+        data[run] = data[run][~bad_idxs]
+        data[run] = data[run].astype(float)
         data[run]['run'] = run
+
+    if smooth_window:
+        metrics_smoothed = []
+        for metric in metrics:
+            metric_smoothed = ''.join((metric, '_smooth'))
+            for run in runs:
+                data[run][metric_smoothed] = list(data[run][metric].values[:(smooth_window - 1)]) + list(np.convolve(
+                    data[run][metric].values, np.ones(smooth_window), 'valid'
+                    ) / smooth_window)
+            metrics_smoothed.append(metric_smoothed)
+        metrics.extend(metrics_smoothed)
+
+    _plot(metrics, runs, data, skip_first)
 
     appended = pd.concat(data.values())
     print(appended.groupby('run')['eval_top1'].max().sort_values())
