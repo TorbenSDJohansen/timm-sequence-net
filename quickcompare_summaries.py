@@ -47,7 +47,7 @@ def plot(
         for metric in metrics:
             metric_smoothed = ''.join((metric, '_smooth'))
             for run in runs:
-                data[run][metric_smoothed] = [None] * (smooth_window - 1) + list(np.convolve(
+                data[run][metric_smoothed] = list(data[run][metric].values[:(smooth_window - 1)]) + list(np.convolve(
                     data[run][metric].values, np.ones(smooth_window), 'valid'
                     ) / smooth_window)
             metrics_smoothed.append(metric_smoothed)
@@ -104,7 +104,7 @@ def main():
             'resnext50_32x4d-high-lr',
             'resnext50_32x4d-higher-lr',
             ],
-        skip_first=50,
+        skip_first=150,
         smooth_window=10,
         # include=[
         #     'resnext50_32x4d-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
