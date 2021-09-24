@@ -24,7 +24,7 @@ def sequence_accuracy(output, target, topk=(1,)): # pylint: disable=C0103, C0116
         status.append((y_current == yhat_current).reshape((*y_current.shape, 1)))
 
     status = torch.cat(status, axis=1)
-    seq_acc = status.all(axis=1).float().mean()
-    char_acc = status.float().mean()
+    seq_acc = 100 * status.all(axis=1).float().mean()
+    char_acc = 100 * status.float().mean()
 
     return seq_acc, char_acc
