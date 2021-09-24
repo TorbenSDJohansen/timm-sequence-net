@@ -87,6 +87,12 @@ def plot(
         data[run] = data[run].astype(float)
         data[run]['run'] = run
 
+    for run in runs:
+        for metric in metrics:
+            if 'eval' in metric:
+                if data[run][metric].max() > 1:
+                   data[run][metric] /= 100 
+
     if smoothing:
         metrics_smoothed = []
         for metric in metrics:
@@ -124,16 +130,17 @@ def main():
         include=[
             # 'resnext50_32x4d-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
             # 'resnext50_32x4d-160-352-rand-and-random-erase-jitter-dropout-droppath',
-            # 'resnet50',
+            'resnet50',
             # 'resnext50_32x4d-high-lr',
             # 'resnext50_32x4d-low-lr',
             # 'resnext50_32x4d-higher-lr',
             # 'resnext50_32x4d-lower-lr',
-            'regnety_032-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
-            'efficientnetv2_rw_s-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
-            'efficientnetv2_rw_m-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
-            'efficientnetv2_rw_s-230-1370',
-            'efficientnetv2_rw_s-230-1370-adj-lr',
+            # 'regnety_032-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
+            # 'efficientnetv2_rw_s-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
+            # 'efficientnetv2_rw_m-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
+            # 'efficientnetv2_rw_s-230-1370',
+            # 'efficientnetv2_rw_s-230-1370-adj-lr',
+            'resnet50-test',
             ],
         )
 
