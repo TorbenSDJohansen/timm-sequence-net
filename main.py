@@ -383,7 +383,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         assert args.num_classes is not None
     else:
         assert args.num_classes is None or len(args.num_classes) == 1
-        args.num_classes = args.num_classes[0]
+        args.num_classes = None if args.num_classes is None else args.num_classes[0]
 
     parser_train = parser_eval = None
     if args.dataset in MODEL_SETTINGS.keys():
@@ -571,6 +571,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     mixup_fn = None
     mixup_active = args.mixup > 0 or args.cutmix > 0. or args.cutmix_minmax is not None
     if mixup_active:
+        assert not args.sequence_model, 'mixup/cutmix not generalized to seauence model'
         mixup_args = dict(
             mixup_alpha=args.mixup, cutmix_alpha=args.cutmix, cutmix_minmax=args.cutmix_minmax,
             prob=args.mixup_prob, switch_prob=args.mixup_switch_prob, mode=args.mixup_mode,
