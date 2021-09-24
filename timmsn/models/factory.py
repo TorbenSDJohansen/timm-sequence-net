@@ -88,7 +88,6 @@ class SequenceNet(nn.Module):
 
 def custom_create_model(
         model_name,
-        output_sizes: list or tuple = None,
         classifier: str = 'multi-branch',
         pretrained=False,
         checkpoint_path='',
@@ -96,7 +95,12 @@ def custom_create_model(
         exportable=None,
         no_jit=None,
         **kwargs,
-    ): # matching "signature"... now time to "hack" it together
+    ): # matching "signature" aside from classifier... now time to "hack" it together
+    num_classes = kwargs['num_classes'] if 'num_classes' in kwargs else None
+
+    if isinstance(num_classes, list):
+        kwargs['num_classes'] = None
+
     model = create_model(
         model_name,
         pretrained=pretrained,
@@ -107,10 +111,10 @@ def custom_create_model(
         **kwargs,
         )
 
-    if output_sizes: # Use SequenceNet is output_sizes given
-        print(f'Setting up custom SequenceNet model with sequence {output_sizes}!')
+    if isinstance(num_classes, list):
+        print(f'Setting up custom SequenceNet model with sequence {num_classes}!')
         model, out_nodes = _extract_timm_feature_extractor(model)
-        model = SequenceNet(model, classifier, out_nodes, output_sizes)
+        model = SequenceNet(model, classifier, out_nodes, num_classes)
 
     if checkpoint_path:
         load_checkpoint(model, checkpoint_path)

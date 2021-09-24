@@ -130,7 +130,7 @@ parser.add_argument('--resume', default='', type=str, metavar='PATH',
                     help='Resume full model and optimizer state from checkpoint (default: none)')
 parser.add_argument('--no-resume-opt', action='store_true', default=False,
                     help='prevent resume of optimizer state when resuming model')
-parser.add_argument('--num-classes', type=int, default=None, metavar='N',
+parser.add_argument('--num-classes', type=int, default=None, metavar='N',  nargs='+',
                     help='number of label classes (Model default if None)')
 parser.add_argument('--gp', default=None, type=str, metavar='POOL',
                     help='Global pool type, one of (fast, avg, max, avgmax, avgmaxc). Model default if None.')
@@ -322,10 +322,8 @@ parser.add_argument('--log-wandb', action='store_true', default=False,
                     help='log training and validation metrics to wandb')
 
 # SequenceNet extensions
-parser.add_argument('--sequence-loss', action='store_true', default=False,
-                    help='Use sequence cross entropy. Use with sequence data and models.')
-parser.add_argument('--output-sizes', type=int, default=None, nargs='+',
-                    help='Output sizes of sequence. If not None, uses SequenceNet.')
+parser.add_argument('--sequence-model', action='store_true', default=False,
+                    help='Use sequence model, loss, accuracy, etc. Use with sequence data.')
 
 
 def _parse_args():
@@ -365,25 +363,32 @@ def _setup_custom_dataset_parser(args):
         labels_raw=labels_raw_train,
         transform_to_label=data_info_train['transform_label'],
         )
-    parser_test = ParserSequenceNet(
+    parser_eval = ParserSequenceNet(
         labels_raw=labels_raw_test,
         transform_to_label=data_info_test['transform_label'],
         )
 
-    return parser_train, parser_test
+    return parser_train, parser_eval
 
 
 def main(): # pylint: disable=R0914, R0912, R0915, C0116
     setup_default_logging()
     args, args_text = _parse_args()
-    # args.dataset = 'dc-manual.base'; args.output_sizes = [4, 10, 14, 11, 11, 11, 11]; args.sequence_loss=True
+    # args.dataset = 'dc-manual.base'; args.num_classes = [4, 10, 14, 11, 11, 11, 11]
     # args.batch_size = 256; args.output = r'Z:\faellesmappe\tsdj\DC-manual'
     # args.model = 'seresnext26t_32x4d'; args.input_size = [3, 160, 352]; args.no_aug = True
     # args.experiment = 'seresnext26t_32x4d-160-352-no-aug'; args.crop_pct = 1.0
 
-    parser_train = parser_test = None
+    if args.sequence_model:
+        assert args.num_classes is not None
+    else:
+        assert args.num_classes is None or len(args.num_classes) == 1
+        args.num_classes = args.num_classes[0]
+
+    parser_train = parser_eval = None
     if args.dataset in MODEL_SETTINGS.keys():
-        parser_train, parser_test = _setup_custom_dataset_parser(args)
+        assert args.sequence_model
+        parser_train, parser_eval = _setup_custom_dataset_parser(args)
 
     if args.log_wandb:
         if has_wandb:
@@ -431,7 +436,6 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
     model = custom_create_model(
         args.model,
-        output_sizes=args.output_sizes, # new argument from timm.models.create_model
         pretrained=args.pretrained,
         num_classes=args.num_classes,
         drop_rate=args.drop,
@@ -444,7 +448,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         bn_eps=args.bn_eps,
         scriptable=args.torchscript,
         checkpoint_path=args.initial_checkpoint)
-    if args.num_classes is None and args.output_sizes is None:
+    if args.num_classes is None:
         assert hasattr(model, 'num_classes'), 'Model must have `num_classes` attr if not set on cmd line/config.'
         args.num_classes = model.num_classes  # FIXME handle model default vs config num_classes more elegantly
 
@@ -558,7 +562,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         root=args.data_dir, split=args.train_split, is_training=True,
         batch_size=args.batch_size, repeats=args.epoch_repeats)
     dataset_eval = create_dataset(
-        parser_test or args.dataset,
+        parser_eval or args.dataset,
         root=args.data_dir, split=args.val_split, is_training=False,
         batch_size=args.batch_size)
 
@@ -629,9 +633,9 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     )
 
     # setup loss function
-
-    if args.sequence_loss:
+    if args.sequence_model:
         # TODO implement smoothing, simply using args.smoothing
+        # TODO implement other losses
         train_loss_fn = SequenceCrossEntropy().cuda()
     elif args.jsd:
         assert num_aug_splits > 1  # JSD only valid with aug splits set
@@ -644,13 +648,13 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     else:
         train_loss_fn = nn.CrossEntropyLoss().cuda()
 
-    if args.sequence_loss:
+    if args.sequence_model:
         validate_loss_fn = SequenceCrossEntropy().cuda()
     else:
         validate_loss_fn = nn.CrossEntropyLoss().cuda()
 
     # setup accuracy function
-    if args.sequence_loss:
+    if args.sequence_model:
         validate_accuracy_fn = sequence_accuracy
     else:
         validate_accuracy_fn = accuracy
