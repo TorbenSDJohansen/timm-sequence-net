@@ -89,7 +89,7 @@ def plot(
 
     for run in runs:
         for metric in metrics:
-            if 'eval' in metric:
+            if 'top' in metric:
                 if data[run][metric].max() > 1:
                    data[run][metric] /= 100 
 
