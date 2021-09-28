@@ -68,7 +68,9 @@ from timm.optim import create_optimizer_v2, optimizer_kwargs
 from timm.scheduler import create_scheduler
 
 # timmsn imports
-from timmsn.loss import SequenceCrossEntropy
+from timmsn.loss import (
+    SequenceCrossEntropy, LabelSmoothingSequenceCrossEntropy,
+    )
 from timmsn.data.parsers import ParserSequenceNet
 from timmsn.utils import (
     prepare_labels,
@@ -130,7 +132,7 @@ def _parse_args():
 def _setup_bdatasets_parser(args):
     # TODO handle other ways of creating eval test than test
     dataset = args.dataset[10:]
-    dataset in bdatasets.list_datasets(), 'requested non-existen dataset {dataset}. Available: {bdatasets.list_datasets()}'
+    assert dataset in bdatasets.list_datasets(), f'requested non-existen dataset {dataset}. Available: {bdatasets.list_datasets()}'
 
     print(f'Setting up `bdataset` dataset {dataset}!')
 
@@ -173,7 +175,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     # args.experiment = 'seresnext26t_32x4d-160-352-no-aug'; args.crop_pct = 1.0
 
     parser_train = parser_eval = None
-    if args.dataset[:10] == 'bdatasets.':
+    if args.dataset.startswith('bdatasets.'):
         assert args.sequence_model
         assert bdatasets is not None, '`bdatasets` not installed!'
         parser_train, parser_eval = _setup_bdatasets_parser(args)
@@ -244,7 +246,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         checkpoint_path=args.initial_checkpoint)
     if args.num_classes is None:
         assert hasattr(model, 'num_classes'), 'Model must have `num_classes` attr if not set on cmd line/config.'
-        args.num_classes = model.num_classes  # FIXME handle model default vs config num_classes more elegantly
+        args.num_classes = model.num_classes
 
     if args.local_rank == 0:
         _logger.info(
@@ -429,9 +431,10 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
     # setup loss function
     if args.sequence_model:
-        # TODO implement smoothing, simply using args.smoothing
-        # TODO implement other losses
-        train_loss_fn = SequenceCrossEntropy().cuda()
+        if args.smoothing:
+            train_loss_fn = LabelSmoothingSequenceCrossEntropy(args.smoothing, args.sequence_model).cuda()
+        else:
+            train_loss_fn = SequenceCrossEntropy().cuda()
     elif args.jsd:
         assert num_aug_splits > 1  # JSD only valid with aug splits set
         train_loss_fn = JsdCrossEntropy(num_splits=num_aug_splits, smoothing=args.smoothing).cuda()
@@ -652,8 +655,8 @@ def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='',
 
             with amp_autocast():
                 output = model(input)
-            # if isinstance(output, (tuple, list)): # FIXME keep, but not if SequenceNet approach
-            #     output = output[0]
+            if isinstance(output, (tuple, list)) and not args.sequence_model:
+                output = output[0]
 
             # augmentation reduction
             reduce_factor = args.tta
@@ -674,8 +677,6 @@ def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='',
             torch.cuda.synchronize()
 
             losses_m.update(reduced_loss.item(), input.size(0))
-            # top1_m.update(acc1.item(), output.size(0))
-            # top5_m.update(acc5.item(), output.size(0))
             top1_m.update(acc1.item(), target.size(0))
             top5_m.update(acc5.item(), target.size(0))
 
