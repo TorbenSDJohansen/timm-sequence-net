@@ -5,10 +5,17 @@ Created on Sun Sep 26 10:16:18 2021
 @author: sa-tsdj
 """
 
+# pylint: disable=C0301
+
 import argparse
 
 
 def construct_parser(): # pylint: disable=R0915
+    ''' Construct general-case parser, to be used for training, evaluation,
+    and predicting. This is possible as all non-used arguments are ignored, and
+    all arguments has defaults.
+
+    '''
     # The first arg parser parses out only the --config argument, this argument is used to
     # load a yaml file containing key-values that override the defaults for the main parser below
     config_parser = parser = argparse.ArgumentParser(description='Training Config', add_help=False) # pylint: disable=C0103
@@ -228,28 +235,32 @@ def construct_parser(): # pylint: disable=R0915
     parser.add_argument('--log-wandb', action='store_true', default=False,
                         help='log training and validation metrics to wandb')
 
-    # Not for training - to harmonize train and evaluate
+    # Not for training - to harmonize train and evaluate scripts.
     parser.add_argument('--checkpoint', default='', type=str, metavar='PATH',
-                    help='path to latest checkpoint (default: none)')
+                        help='path to latest checkpoint (default: none)')
     parser.add_argument('--legacy-jit', dest='legacy_jit', action='store_true',
-                    help='use legacy jit mode for pytorch 1.5/1.5.1/1.6 to get back fusion performance')
+                        help='use legacy jit mode for pytorch 1.5/1.5.1/1.6 to get back fusion performance')
     parser.add_argument('--use-ema', dest='use_ema', action='store_true',
-                    help='use ema version of weights if present')
+                        help='use ema version of weights if present')
     parser.add_argument('--no-test-pool', dest='no_test_pool', action='store_true',
-                    help='disable test time pool')
+                        help='disable test time pool')
     parser.add_argument('--num-gpu', type=int, default=1,
-                    help='Number of GPUS to use')
+                        help='Number of GPUS to use')
     parser.add_argument('--tf-preprocessing', action='store_true', default=False,
-                    help='Use Tensorflow preprocessing pipeline (require CPU TF installed')
+                        help='Use Tensorflow preprocessing pipeline (require CPU TF installed')
     parser.add_argument('--class-map', default='', type=str, metavar='FILENAME',
-                    help='path to class to idx mapping file (default: "")')
+                        help='path to class to idx mapping file (default: "")')
     parser.add_argument('--valid-labels', default='', type=str, metavar='FILENAME',
-                    help='Valid label indices txt file for validation of partial label space')
+                        help='Valid label indices txt file for validation of partial label space')
     parser.add_argument('--real-labels', default='', type=str, metavar='FILENAME',
-                    help='Real labels JSON file for imagenet evaluation')
+                        help='Real labels JSON file for imagenet evaluation')
 
     # SequenceNet extensions
     parser.add_argument('--sequence-model', action='store_true', default=False,
                         help='Use sequence model, loss, accuracy, etc. Use with sequence data.')
+
+    # bdatasets extensions
+    parser.add_argument('--bdatasets-evalset', default='test', type=str,
+                        help='How to construct evaluation data when using bdatasets.')
 
     return config_parser, parser
