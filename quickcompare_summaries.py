@@ -125,23 +125,14 @@ def main():
             'resnext50_32x4d-high-lr',
             'resnext50_32x4d-higher-lr',
             ],
-        skip_first=10,
+        skip_first=5,
+        metrics=['eval_top1'],
         smoothing=0.6,
         include=[
-            # 'resnext50_32x4d-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
-            # 'resnext50_32x4d-160-352-rand-and-random-erase-jitter-dropout-droppath',
-            'resnet50',
-            # 'resnext50_32x4d-high-lr',
-            # 'resnext50_32x4d-low-lr',
-            # 'resnext50_32x4d-higher-lr',
-            # 'resnext50_32x4d-lower-lr',
-            # 'regnety_032-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
-            # 'efficientnetv2_rw_s-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
-            # 'efficientnetv2_rw_m-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
-            # 'efficientnetv2_rw_s-230-1370',
-            # 'efficientnetv2_rw_s-230-1370-adj-lr',
-            'resnet50-test',
-            ],
+            'efficientnetv2_rw_s-230-1370',
+            'effnetv2_rw_m',
+            'efficientnetv2_rw_s-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
+            ]
         )
 
 

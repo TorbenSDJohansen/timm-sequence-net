@@ -77,6 +77,7 @@ from timmsn.utils import (
     sequence_accuracy,
     )
 from timmsn.models import custom_create_model
+from timmsn.data import custom_create_loader
 
 # data imports
 try:
@@ -169,7 +170,7 @@ def _setup_bdatasets_parser(args):
 def main(): # pylint: disable=R0914, R0912, R0915, C0116
     setup_default_logging()
     args, args_text = _parse_args()
-    # args.dataset = 'bdatasets.dc_manual_dates_ddmyyyy'
+    # args.dataset = 'bdatasets.dc_manual_dates_ddmyyyy'; args.sequence_model = True
     # args.batch_size = 256; args.output = r'Z:\faellesmappe\tsdj\DC-manual'
     # args.model = 'seresnext26t_32x4d'; args.input_size = [3, 160, 352]; args.no_aug = True
     # args.experiment = 'seresnext26t_32x4d-160-352-no-aug'; args.crop_pct = 1.0
@@ -386,10 +387,11 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     train_interpolation = args.train_interpolation
     if args.no_aug or not train_interpolation:
         train_interpolation = data_config['interpolation']
-    loader_train = create_loader(
+    loader_train = custom_create_loader(
         dataset_train,
         input_size=data_config['input_size'],
         batch_size=args.batch_size,
+        resize_pad=args.resize_pad,
         is_training=True,
         use_prefetcher=args.prefetcher,
         no_aug=args.no_aug,
@@ -414,10 +416,11 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         use_multi_epochs_loader=args.use_multi_epochs_loader
     )
 
-    loader_eval = create_loader(
+    loader_eval = custom_create_loader(
         dataset_eval,
         input_size=data_config['input_size'],
         batch_size=args.validation_batch_size_multiplier * args.batch_size,
+        resize_pad=args.resize_pad,
         is_training=False,
         use_prefetcher=args.prefetcher,
         interpolation=data_config['interpolation'],

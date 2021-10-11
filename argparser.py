@@ -258,6 +258,8 @@ def construct_parser(): # pylint: disable=R0915
     # SequenceNet extensions
     parser.add_argument('--sequence-model', action='store_true', default=False,
                         help='Use sequence model, loss, accuracy, etc. Use with sequence data.')
+    parser.add_argument('--resize-pad', default=None, type=str,
+                        help='Replace initial transform(s) with ResizePad.')
 
     # TODO bdatasets extensions
     parser.add_argument('--bdatasets-evalset', default='test', type=str,
