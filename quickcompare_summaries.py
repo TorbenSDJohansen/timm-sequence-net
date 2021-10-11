@@ -125,13 +125,14 @@ def main():
             'resnext50_32x4d-high-lr',
             'resnext50_32x4d-higher-lr',
             ],
-        skip_first=5,
+        skip_first=10,
         metrics=['eval_top1'],
         smoothing=0.6,
         include=[
             'efficientnetv2_rw_s-230-1370',
-            'effnetv2_rw_m',
+            # 'effnetv2_rw_m',
             'efficientnetv2_rw_s-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
+            'tf_efficientnetv2_s_in21ft1k',
             ]
         )
 
