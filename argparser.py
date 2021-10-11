@@ -259,7 +259,7 @@ def construct_parser(): # pylint: disable=R0915
     parser.add_argument('--sequence-model', action='store_true', default=False,
                         help='Use sequence model, loss, accuracy, etc. Use with sequence data.')
 
-    # bdatasets extensions
+    # TODO bdatasets extensions
     parser.add_argument('--bdatasets-evalset', default='test', type=str,
                         help='How to construct evaluation data when using bdatasets.')
 
