@@ -73,7 +73,7 @@ def custom_create_loader(
             is_training=is_training,
             use_prefetcher=use_prefetcher,
             no_aug=no_aug,
-            re_prob=re_prob.,
+            re_prob=re_prob,
             re_mode=re_mode,
             re_count=re_count,
             re_split=re_split,
