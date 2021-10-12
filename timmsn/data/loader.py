@@ -15,29 +15,55 @@ from timm.data.loader import (
     fast_collate, PrefetchLoader, MultiEpochsDataLoader, create_loader,
     )
 
-from .transforms import ResizePad
+from .transforms import Resize, ResizePad
 
 
-def _get_resize_pad_args(input_size: tuple or list, resize_pad: str) -> dict:
-    placement_x, placement_y, padding_mode = resize_pad.split('-')
 
-    assert placement_x in ResizePad.PLACEMENTS_X, resize_pad
-    assert placement_y in ResizePad.PLACEMENTS_Y, resize_pad
-    assert padding_mode in ResizePad.PADDING_MODES, resize_pad
+
+def _get_resize_pad(
+        input_size: tuple or list, settings: str, interpolation: str,
+        ):
+    placement_x, placement_y, padding_mode = settings.split('-')
+
+    assert placement_x in ResizePad.PLACEMENTS_X, settings
+    assert placement_y in ResizePad.PLACEMENTS_Y, settings
+    assert padding_mode in ResizePad.PADDING_MODES, settings
 
     return ResizePad(
         target_h=input_size[1],
         target_w=input_size[2],
         placement=(placement_x, placement_y),
         padding_mode=padding_mode,
+        interpolation=interpolation,
         )
+
+
+def _get_new_resize_method(
+        input_size: tuple or list, resize_method: str, interpolation: str,
+        ):
+    _split = resize_method.split('-')
+    method = _split[0].lower()
+    settings = '-'.join(_split[1:]).lower()
+
+    assert method in ('resizepad', 'resize')
+
+    if method == 'resizepad':
+        return _get_resize_pad(input_size, settings, interpolation=interpolation)
+    if method == 'resize':
+        return Resize(
+            target_h=input_size[1],
+            target_w=input_size[2],
+            interpolation=interpolation,
+            )
+
+    raise Exception
 
 
 def custom_create_loader(
         dataset,
         input_size,
         batch_size,
-        resize_pad=None,
+        resize_method=None,
         is_training=False,
         use_prefetcher=True,
         no_aug=False,
@@ -65,7 +91,7 @@ def custom_create_loader(
         use_multi_epochs_loader=False,
         persistent_workers=True,
 ):
-    if not resize_pad:
+    if not resize_method:
         return create_loader(
             dataset,
             input_size,
@@ -126,14 +152,16 @@ def custom_create_loader(
     )
 
     # Below adjusts to ResizePad.
-    pstr = 'Using custom ResizePad instead of RandomResizedCropAndInterpolation '
-    pstr += f'as first transform with settings {resize_pad}. '
+    pstr = 'Using custom resize method instead of RandomResizedCropAndInterpolation '
+    pstr += f'as first transform with settings "{resize_method}". '
     pstr += 'This implies arguments ratio and scale are not used.'
     print(pstr)
 
     nb_drop = 1 if is_training else 2
     del dataset.transform.transforms[:nb_drop]
-    dataset.transform.transforms.insert(0, _get_resize_pad_args(input_size, resize_pad))
+    dataset.transform.transforms.insert(
+        0, _get_new_resize_method(input_size, resize_method, interpolation),
+        )
 
     sampler = None
     if distributed and not isinstance(dataset, torch.utils.data.IterableDataset):

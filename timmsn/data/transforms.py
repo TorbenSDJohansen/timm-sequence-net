@@ -11,6 +11,41 @@ import random
 from torchvision import transforms
 
 
+_RANDOM_INTERPOLATION = (
+    transforms.InterpolationMode('bilinear'),
+    transforms.InterpolationMode('bicubic'),
+    )
+
+class Resize:
+    def __init__(
+            self,
+            target_h: int,
+            target_w: int,
+            interpolation: str = 'bilinear',
+        ):
+        self.target_h = target_h
+        self.target_w = target_w
+
+        if interpolation == 'random':
+            self.interpolation = _RANDOM_INTERPOLATION
+        else:
+            self.interpolation = transforms.InterpolationMode(interpolation)
+
+    def __call__(self, image):
+        if isinstance(self.interpolation, (tuple, list)):
+            interpolation = random.choice(self.interpolation)
+        else:
+            interpolation = self.interpolation
+
+        image = transforms.functional.resize(
+            image,
+            (self.target_h, self.target_w),
+            interpolation=interpolation,
+            )
+
+        return image
+
+
 class ResizePad():
     PLACEMENTS_X = ('left', 'right', 'middle', 'random')
     PLACEMENTS_Y = ('top', 'bottom', 'middle', 'random')
@@ -22,6 +57,7 @@ class ResizePad():
             target_w: int,
             placement: str = ('middle', 'middle'),
             padding_mode: str = 'edge',
+            interpolation: str = 'bilinear',
         ):
         placements = [(x, y) for x in self.PLACEMENTS_X for y in self.PLACEMENTS_Y]
         assert placement in placements
@@ -31,6 +67,11 @@ class ResizePad():
         self.target_w = target_w
         self.placement = placement
         self.padding_mode = padding_mode
+
+        if interpolation == 'random':
+            self.interpolation = _RANDOM_INTERPOLATION
+        else:
+            self.interpolation = transforms.InterpolationMode(interpolation)
 
     def _get_padding(self, delta_w, delta_h):
         ratios = {
@@ -66,9 +107,15 @@ class ResizePad():
         min_ratio = min(ratio_h, ratio_w)
 
         if min_ratio < 1:
+            if isinstance(self.interpolation, (tuple, list)):
+                interpolation = random.choice(self.interpolation)
+            else:
+                interpolation = self.interpolation
+
             image = transforms.functional.resize(
                 image,
                 (int(height * min_ratio), int(width * min_ratio)),
+                interpolation=interpolation,
                 )
 
         width, height = image.size
