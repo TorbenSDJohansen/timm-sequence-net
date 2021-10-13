@@ -77,6 +77,8 @@ def plot(
     if exclude:
         runs = [x for x in runs if x not in exclude]
 
+    runs = [x for x in runs if os.path.isfile('/'.join((root, x, 'summary.csv')))]
+
     data = {
         run: pd.read_csv('/'.join((root, run, 'summary.csv'))) for run in runs
         }
@@ -114,25 +116,41 @@ def main():
     plot(
         root=r'Z:\faellesmappe\tsdj\timmsn\DC-manual',
         exclude=[
-            'resnext50_32x4d-160-352-no-aug',
-            'resmlp24',
-            'resnext50_32x4d-160-352-random-erase-jitter',
-            'resnext50_32x4d-160-352-dropout',
-            'resnext50_32x4d-160-352-minimal-aug',
-            'resnext50_32x4d-160-352-droppath',
-            'resnext50_32x4d-160-352-dropout-droppath',
-            'ig_resnext101_32x8d-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
-            'resnext50_32x4d-high-lr',
-            'resnext50_32x4d-higher-lr',
+            # 'resnext50_32x4d-160-352-no-aug',
+            # 'resmlp24',
+            # 'resnext50_32x4d-160-352-random-erase-jitter',
+            # 'resnext50_32x4d-160-352-dropout',
+            # 'resnext50_32x4d-160-352-minimal-aug',
+            # 'resnext50_32x4d-160-352-droppath',
+            # 'resnext50_32x4d-160-352-dropout-droppath',
+            # 'ig_resnext101_32x8d-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
+            # 'resnext50_32x4d-high-lr',
+            # 'resnext50_32x4d-higher-lr',
+            # 'tf_efficientnetv2_s_in21k-old-aug-and-reg',
+            # 'tf_efficientnetv2_s_in21k-old-reg',
             ],
         skip_first=10,
         metrics=['eval_top1'],
         smoothing=0.6,
         include=[
-            'efficientnetv2_rw_s-230-1370',
-            # 'effnetv2_rw_m',
-            'efficientnetv2_rw_s-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
-            'tf_efficientnetv2_s_in21ft1k',
+            # 'efficientnetv2_rw_s-230-1370',
+            # 'efficientnetv2_rw_s-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
+            # 'efficientnetv2_rw_s-new-defaults',
+            # 'efficientnetv2_rw_s-new-defaults-Resize',
+            # 'efficientnetv2_rw_s-new-defaults-ResizePad',
+            # 'tf_efficientnetv2_s_in21ft1k',
+            # 'tf_efficientnetv2_s_in21k',
+            # 'tf_efficientnetv2_s_in21k-no-clip',
+            # 'tf_efficientnetv2_s_in21k-no-clip-old-aug-and-reg-with-ResizePad',
+            # 'tf_efficientnetv2_s_in21k-no-ResizePad',
+            # 'tf_efficientnetv2_s_in21k-old-aug',
+            # 'tf_efficientnetv2_s_in21k-old-aug-and-reg',
+            # 'tf_efficientnetv2_s_in21k-old-reg',
+            # 'tf_efficientnetv2_s_in21k-old-aug-ResizePad',
+            # 'tf_efficientnetv2_s_in21k-paper-like',
+            # 'efficientnetv2_rw_s-new-defaults-ResizePad-lbc',
+            'tf_efficientnetv2_s_in21k-old-aug-Resize',
+            'tf_efficientnetv2_s_in21k-RW-settings',
             ]
         )
 
