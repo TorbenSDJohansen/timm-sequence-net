@@ -157,7 +157,7 @@ def custom_create_loader(
     pstr += 'This implies arguments ratio and scale are not used.'
     print(pstr)
 
-    nb_drop = 1 if is_training else 2
+    nb_drop = 1 if is_training and not no_aug else 2
     del dataset.transform.transforms[:nb_drop]
     dataset.transform.transforms.insert(
         0, _get_new_resize_method(input_size, resize_method, interpolation),
