@@ -129,7 +129,7 @@ def main():
             # 'tf_efficientnetv2_s_in21k-old-aug-and-reg',
             # 'tf_efficientnetv2_s_in21k-old-reg',
             ],
-        skip_first=10,
+        skip_first=20,
         metrics=['eval_top1'],
         smoothing=0.6,
         include=[
