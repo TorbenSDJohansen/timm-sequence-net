@@ -37,7 +37,6 @@ from torch.nn.parallel import DistributedDataParallel as NativeDDP
 # timm imports
 from timm.data import (
     create_dataset,
-    create_loader,
     resolve_data_config,
     Mixup,
     FastCollateMixup,
