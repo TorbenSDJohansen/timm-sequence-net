@@ -67,7 +67,7 @@ def plot(
         include=None,
         ):
     if metrics is None:
-        metrics = ['eval_top1', 'eval_loss']
+        metrics = ['eval_top1']
 
     if include is None:
         runs = [x for x in os.listdir(root) if os.path.isdir('/'.join((root, x)))]
