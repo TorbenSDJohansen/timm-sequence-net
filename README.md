@@ -11,13 +11,13 @@ Extension of PyTorch Image Models (https://github.com/rwightman/pytorch-image-mo
 Py**T**orch **Im**age **M**odels **S**equence **N**et (`timmsn`) is a an extension of PyTorch Image Models (https://github.com/rwightman/pytorch-image-models ).
 Its purpose is to extend all the wonderful parts of PyTorch Image Models to work similar to SequenceNet.
 SequenceNet is the internal name of a package I built to perform classification of sequences, such as dates, names, etc., i.e. where not one but multiple elements (in a "sequence") are present on an image.
-I realized that integrating SequenceNet with PyTorch Image Models would be a significant benefit, and later realized directly extended PyTorch Image Models would be even better.
-This was the start of 
+I realized that integrating SequenceNet with PyTorch Image Models would be a significant benefit, and later realized directly extending PyTorch Image Models would be even better.
+This was the start of PyTorch Image Models Sequence Net.
 
 Most of what `timmsn` is able to do, it is able to do by relying on PyTorch Image Models.
 Thanks to Ross Wightman and all the contributors of PyTorch Image Models for their amazing work.
 
-Py**T**orch **Im**age **M**odels **S**equence **N**et is at a very early stage in development and is under heavy development.
+PyTorch Image Models Sequence Net is at a very early stage in development and is under heavy development.
 Changed which are not backward compatible are to be expected.
 
 ## TODO
@@ -25,6 +25,7 @@ Changed which are not backward compatible are to be expected.
 - [ ] Prediction/Inference: Need to grab part of the PredictDataset code.
 - [ ] Models: Proper integration is not trivial, as just changing the last layer to, e.g., SequenceEstimator is likely not optimal for all models: Probably not good for ViTs, that might require class token for each sequence element.
 - [ ] Augmentation: Several data augmentation techniques/regularizations need to be changed, such as MixUp. These can potentially be changed, i.e. MixUp seperately for each element of sequence.
+- [ ] Structuring: Consider moving a lot of argparse, setup, etc. code to somewhere - maybe even in `timmsn`. This also leaves train, test, etc. script more similar to PyTorch Image Models.
 
 ## Train, Validation, Inference Scripts
 TODO.
