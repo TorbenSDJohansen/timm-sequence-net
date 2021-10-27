@@ -602,6 +602,7 @@ def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='',
             # augmentation reduction
             reduce_factor = args.tta
             if reduce_factor > 1:
+                assert not args.sequence_model, 'TTA not implemented for sequence models'
                 output = output.unfold(0, reduce_factor, reduce_factor).mean(dim=2)
                 target = target[0:target.size(0):reduce_factor]
 
