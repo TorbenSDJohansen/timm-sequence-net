@@ -260,9 +260,11 @@ def construct_parser(): # pylint: disable=R0915
                         help='Use sequence model, loss, accuracy, etc. Use with sequence data.')
     parser.add_argument('--resize-method', default=None, type=str,
                         help='Replace initial transform(s) with other resize method.')
+    parser.add_argument('--return-individual-probs', action='store_true', default=False,
+                        help='Return prob. of each element in sequence when predicting.')
 
-    # TODO bdatasets extensions
+    # bdatasets extensions
     parser.add_argument('--bdatasets-evalset', default='test', type=str,
-                        help='How to construct evaluation data when using bdatasets.')
+                        help='How to construct evaluation data when training and using bdatasets.')
 
     return config_parser, parser
