@@ -70,22 +70,13 @@ from timm.scheduler import create_scheduler
 from timmsn.loss import (
     SequenceCrossEntropy, LabelSmoothingSequenceCrossEntropy,
     )
-from timmsn.data.parsers import ParserSequenceNet
-from timmsn.utils import (
-    prepare_labels,
-    sequence_accuracy,
-    )
+from timmsn.utils import sequence_accuracy
 from timmsn.models import custom_create_model
 from timmsn.data import custom_create_loader
 
-# data imports
-try:
-    import bdatasets
-except ImportError:
-    bdatasets = None
-
 # other imports
 from argparser import construct_parser
+from setup_custom_parsers import setup_bdatasets_parser
 
 try:
     from apex import amp
@@ -129,43 +120,6 @@ def _parse_args():
     return args, args_text
 
 
-def _setup_bdatasets_parser(args):
-    # TODO handle other ways of creating eval test than test
-    dataset = args.dataset[10:]
-    assert dataset in bdatasets.list_datasets(), f'requested non-existen dataset {dataset}. Available: {bdatasets.list_datasets()}'
-
-    print(f'Setting up `bdataset` dataset {dataset}!')
-
-    data_info_train = bdatasets.create_dataset(dataset, 'train')
-    data_info_test = bdatasets.create_dataset(dataset, 'test')
-
-    if args.num_classes is None:
-        args.num_classes = data_info_train['num_classes']
-        print(f'`--num-classes` not specified. Using dataset default: {args.num_classes}')
-
-    labels_raw_train = prepare_labels(
-        cells=data_info_train['cells'],
-        root_labels=data_info_train['root_labels'],
-        root_images=data_info_train['root_images'],
-        )
-    labels_raw_test = prepare_labels(
-        cells=data_info_test['cells'],
-        root_labels=data_info_test['root_labels'],
-        root_images=data_info_test['root_images'],
-        )
-
-    parser_train = ParserSequenceNet(
-        labels_raw=labels_raw_train,
-        transform_to_label=data_info_train['transform_label'],
-        )
-    parser_eval = ParserSequenceNet(
-        labels_raw=labels_raw_test,
-        transform_to_label=data_info_test['transform_label'],
-        )
-
-    return parser_train, parser_eval
-
-
 def main(): # pylint: disable=R0914, R0912, R0915, C0116
     setup_default_logging()
     args, args_text = _parse_args()
@@ -176,9 +130,8 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
     parser_train = parser_eval = None
     if args.dataset.startswith('bdatasets.'):
-        assert args.sequence_model
-        assert bdatasets is not None, '`bdatasets` not installed!'
-        parser_train, parser_eval = _setup_bdatasets_parser(args)
+        assert args.sequence_model, 'bdatasets are for sequences'
+        parser_train, parser_eval = setup_bdatasets_parser(args, mode='train')
 
     if args.sequence_model:
         assert args.num_classes is not None
@@ -367,7 +320,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     mixup_fn = None
     mixup_active = args.mixup > 0 or args.cutmix > 0. or args.cutmix_minmax is not None
     if mixup_active:
-        assert not args.sequence_model, 'mixup/cutmix not generalized to seauence model'
+        assert not args.sequence_model, 'mixup/cutmix not generalized to sequence models yet'
         mixup_args = dict(
             mixup_alpha=args.mixup, cutmix_alpha=args.cutmix, cutmix_minmax=args.cutmix_minmax,
             prob=args.mixup_prob, switch_prob=args.mixup_switch_prob, mode=args.mixup_mode,
