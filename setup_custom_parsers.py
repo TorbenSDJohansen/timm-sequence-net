@@ -78,7 +78,7 @@ def setup_bdatasets_parser(args, mode: str):
         print(f'`--num-classes` not specified. Using dataset default: {args.num_classes}')
 
     if mode == 'train':
-        return _setup_bdatasets_train_eval_parsers(args, data_info, dataset)
+        return (*_setup_bdatasets_train_eval_parsers(args, data_info, dataset), data_info['clean_pred'])
     if mode == 'test':
         return _setup_bdatasets_test_parser(data_info), data_info['clean_pred']
     if mode == 'predict':

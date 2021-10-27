@@ -255,13 +255,15 @@ def construct_parser(): # pylint: disable=R0915
     parser.add_argument('--real-labels', default='', type=str, metavar='FILENAME',
                         help='Real labels JSON file for imagenet evaluation')
 
-    # SequenceNet extensions
+    # Extensions
     parser.add_argument('--sequence-model', action='store_true', default=False,
                         help='Use sequence model, loss, accuracy, etc. Use with sequence data.')
     parser.add_argument('--resize-method', default=None, type=str,
                         help='Replace initial transform(s) with other resize method.')
     parser.add_argument('--return-individual-probs', action='store_true', default=False,
                         help='Return prob. of each element in sequence when predicting.')
+    parser.add_argument('--initial-log', action='store_true', default=False,
+                        help='Whether to perform initial save of train and eval images.')
 
     # bdatasets extensions
     parser.add_argument('--bdatasets-evalset', default='test', type=str,

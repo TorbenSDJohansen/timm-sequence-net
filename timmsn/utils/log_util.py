@@ -1,0 +1,49 @@
+# -*- coding: utf-8 -*-
+"""
+Created on Wed Oct 27 14:04:51 2021
+
+@author: sa-tsdj
+"""
+
+
+import os
+
+import torchvision
+import cv2
+
+import numpy as np
+
+from .results_util import MontageMaker
+
+
+def initial_log(args, output_dir, loader_train, loader_eval, clean_pred):
+    ''' Perform small initial log of batch of train images, batch of eval
+    images, and montage of train images with labels.
+    '''
+    images, _ = next(iter(loader_train))
+    torchvision.utils.save_image(
+        images,
+        os.path.join(output_dir, 'train-batch.jpg'),
+        padding=0,
+        normalize=True)
+
+    images, _ = next(iter(loader_eval))
+    torchvision.utils.save_image(
+        images,
+        os.path.join(output_dir, 'eval-batch.jpg'),
+        padding=0,
+        normalize=True)
+
+    idxs = np.random.choice(range(len(loader_train.dataset.parser.samples)), 20, replace=False)
+    samples = loader_train.dataset.parser.samples[idxs]
+    files = samples[:, 0]
+    labels = np.array([x for x in samples[:, 1]])
+    labels_clean = np.array(list(map(clean_pred, labels.astype(int))))
+
+    montage_maker = MontageMaker(
+        files=files,
+        im_shape=tuple(args.input_size[-2:][::-1]),
+        targets=labels_clean.astype(str),
+        )
+    montage = montage_maker.build_simple_montage((2, 10))
+    cv2.imwrite(os.path.join(output_dir, 'montage.jpg'), montage) # pylint: disable=E1101

@@ -26,15 +26,17 @@ class MontageMaker():
     ----------
     files : np.ndarray
         Shape (n,) of file names of the images, including their full path.
-    preds : np.ndarray
-        Predictions of shape (n, k), where k may even not exist, i.e. shape
-        (n,) is allowed.
-    seq_prob : np.ndarray
-        Shape (n,) of seauence probabilities.
     im_shape : tuple
         The image shape, importantly this needs to be passed in cv2 format,
         i.e. 2-tuple of elements (width, height). Images are loaded and then
         reshaped to this size.
+    preds : np.ndarray
+        Predictions of shape (n, k), where k may even not exist, i.e. shape
+        (n,) is allowed. The default is None, since montages may be made even
+        when predictions are not available.
+    seq_prob : np.ndarray
+        Shape (n,) of seauence probabilities. The default is None, since
+        montages may be made even when certainties are not available.
     targets : np.ndarray, optional
         Labels of shape (n, k), where k may even not exist, i.e. shape (n,) is
         allowed. The default is None, since montages may be made even when
@@ -52,14 +54,14 @@ class MontageMaker():
     def __init__( # pylint: disable=R0913
             self,
             files: np.ndarray,
-            preds: np.ndarray,
-            seq_prob: np.ndarray,
             im_shape: tuple,
+            preds: np.ndarray = None,
+            seq_prob: np.ndarray = None,
             targets: np.ndarray = None,
         ):
-        assert len(files) == len(preds) == len(seq_prob)
-        if targets is not None:
-            assert len(targets) == len(files)
+        for arr in (preds, seq_prob, targets):
+            if arr is not None:
+                assert len(arr) == len(files)
 
         self.files = files
         self.targets = targets
@@ -75,8 +77,16 @@ class MontageMaker():
                 target = ''.join(('Label: ', self.targets[idx]))
             else:
                 target = 'Label: not available'
-            pred = ''.join(('Prediction: ', self.preds[idx]))
-            certainty = f'Certainty: {round(self.seq_prob[idx] * 100, 1)}%.'
+
+            if self.preds is not None:
+                pred = ''.join(('Prediction: ', self.preds[idx]))
+            else:
+                pred = 'Prediction: not available'
+
+            if self.seq_prob is not None:
+                certainty = f'Certainty: {round(self.seq_prob[idx] * 100, 1)}%.'
+            else:
+                certainty = 'Certainty: not available'
 
             image = cv2.imread(self.files[idx]) / 255.0 # pylint: disable=E1101
             image = cv2.resize(image, self.im_shape) # pylint: disable=E1101

@@ -57,7 +57,7 @@ from timm.scheduler import create_scheduler
 from timmsn.loss import (
     SequenceCrossEntropy, LabelSmoothingSequenceCrossEntropy,
     )
-from timmsn.utils import sequence_accuracy
+from timmsn.utils import sequence_accuracy, initial_log
 from timmsn.models import custom_create_model
 from timmsn.data import custom_create_loader
 
@@ -110,15 +110,11 @@ def _parse_args():
 def main(): # pylint: disable=R0914, R0912, R0915, C0116
     setup_default_logging()
     args, args_text = _parse_args()
-    # args.dataset = 'bdatasets.dc_manual_dates_ddmyyyy'; args.sequence_model = True
-    # args.batch_size = 256; args.output = r'Z:\faellesmappe\tsdj\DC-manual'
-    # args.model = 'seresnext26t_32x4d'; args.input_size = [3, 160, 352]; args.no_aug = True
-    # args.experiment = 'seresnext26t_32x4d-160-352-no-aug'; args.crop_pct = 1.0
 
-    parser_train = parser_eval = None
+    parser_train = parser_eval = clean_pred = None
     if args.dataset.startswith('bdatasets.'):
         assert args.sequence_model, 'bdatasets are for sequences'
-        parser_train, parser_eval = setup_bdatasets_parser(args, mode='train')
+        parser_train, parser_eval, clean_pred = setup_bdatasets_parser(args, mode='train')
 
     if args.sequence_model:
         assert args.num_classes is not None
@@ -421,6 +417,9 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
             checkpoint_dir=output_dir, recovery_dir=output_dir, decreasing=decreasing, max_history=args.checkpoint_hist)
         with open(os.path.join(output_dir, 'args.yaml'), 'w') as f: # pylint: disable=C0103
             f.write(args_text)
+
+    if args.initial_log:
+        initial_log(args, output_dir, loader_train, loader_eval, clean_pred)
 
     try:
         for epoch in range(start_epoch, num_epochs):
