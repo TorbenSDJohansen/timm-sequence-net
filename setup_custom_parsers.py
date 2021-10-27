@@ -80,8 +80,8 @@ def setup_bdatasets_parser(args, mode: str):
     if mode == 'train':
         return _setup_bdatasets_train_eval_parsers(args, data_info, dataset)
     if mode == 'test':
-        return _setup_bdatasets_test_parser(data_info)
+        return _setup_bdatasets_test_parser(data_info), data_info['clean_pred']
     if mode == 'predict':
-        return _setup_bdatasets_predict_parser(data_info)
+        return _setup_bdatasets_predict_parser(data_info), data_info['clean_pred']
 
     raise Exception
