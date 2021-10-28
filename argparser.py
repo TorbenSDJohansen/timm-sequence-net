@@ -264,9 +264,15 @@ def construct_parser(): # pylint: disable=R0915
                         help='Return prob. of each element in sequence when predicting.')
     parser.add_argument('--initial-log', action='store_true', default=False,
                         help='Whether to perform initial save of train and eval images.')
+    # TODO --from-experiment: Load settings from experiment, and let checkpoint
+    # be the last.pth.tar. This is mostly similar to --config. Useful to test,
+    # predict. Maybe also for training, where in this cast last.pth.tar will be
+    # used as resume.
 
     # bdatasets extensions
     parser.add_argument('--bdatasets-evalset', default='test', type=str,
                         help='How to construct evaluation data when training and using bdatasets.')
+    parser.add_argument('--bdatasets-split', default=None, type=str, choices=['train', 'test', 'predict'],
+                        help='Explicitly choode train/test/predict dataset. Default to appropriate (train to train, etc.)')
 
     return config_parser, parser

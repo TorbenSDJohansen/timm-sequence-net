@@ -114,7 +114,9 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     parser_train = parser_eval = clean_pred = None
     if args.dataset.startswith('bdatasets.'):
         assert args.sequence_model, 'bdatasets are for sequences'
-        parser_train, parser_eval, clean_pred = setup_bdatasets_parser(args, mode='train')
+        parser_train, parser_eval, clean_pred = setup_bdatasets_parser(
+            args=args, purpose='train', split=args.bdatasets_split or 'train',
+            )
 
     if args.sequence_model:
         assert args.num_classes is not None
