@@ -6,12 +6,13 @@ Created on Sun Sep 26 13:41:35 2021
 """
 
 import os
-import csv
-import glob
+# import csv
+# import glob
 import time
 import logging
 from collections import OrderedDict
 from contextlib import suppress
+import datetime
 
 from cv2 import cv2
 
@@ -22,31 +23,41 @@ import torch
 import torch.nn as nn
 import torch.nn.parallel
 
-from timm.models import apply_test_time_pool, load_checkpoint, is_model, list_models
-from timm.data import create_dataset, create_loader, resolve_data_config, RealLabelsImagenet
-from timm.utils import accuracy, AverageMeter, natural_key, setup_default_logging, set_jit_legacy
+from timm.models import (
+    apply_test_time_pool,
+    load_checkpoint,
+    # is_model,
+    # list_models,
+    )
+from timm.data import (
+    create_dataset,
+    resolve_data_config,
+    RealLabelsImagenet,
+    )
+from timm.utils import (
+    accuracy,
+    AverageMeter,
+    # natural_key,
+    setup_default_logging,
+    set_jit_legacy,
+    )
 
 # timmsn imports
 from timmsn.loss import SequenceCrossEntropy
-from timmsn.data.parsers import ParserSequenceNet
 from timmsn.utils import (
-    prepare_labels,
     sequence_accuracy,
     predict_sequence,
     multiple_coverage_acc_plot,
     multiple_certainty_acc_plot,
-    MontageMaker
+    MontageMaker,
     )
 from timmsn.models import custom_create_model
-
-# data imports
-try:
-    import bdatasets
-except ImportError:
-    bdatasets = None
+from timmsn.data import custom_create_loader
 
 # other imports
-from argparser import construct_parser
+# from argparser import construct_parser
+from setup_custom_parsers import setup_bdatasets_parser
+from main import _parse_args
 
 has_apex = False # pylint: disable=C0103
 try:
@@ -65,41 +76,18 @@ except AttributeError:
 torch.backends.cudnn.benchmark = True
 _logger = logging.getLogger('validate') # pylint: disable=C0103
 
-def _setup_bdatasets_parser(args):
-    dataset = args.dataset[10:]
-    dataset in bdatasets.list_datasets(), 'requested non-existen dataset {dataset}. Available: {bdatasets.list_datasets()}'
-
-    print(f'Setting up `bdataset` dataset {dataset}!')
-
-    data_info_test = bdatasets.create_dataset(dataset, 'test')
-
-    if args.num_classes is None:
-        args.num_classes = data_info_test['num_classes']
-        print(f'`--num-classes` not specified. Using dataset default: {args.num_classes}')
-
-    labels_raw_test = prepare_labels(
-        cells=data_info_test['cells'],
-        root_labels=data_info_test['root_labels'],
-        root_images=data_info_test['root_images'],
-        )
-
-    parser_eval = ParserSequenceNet(
-        labels_raw=labels_raw_test,
-        transform_to_label=data_info_test['transform_label'],
-        )
-
-    return parser_eval, data_info_test['clean_pred']
-
-
 def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
-    # might as well try to validate something
     args.pretrained = args.pretrained or not args.checkpoint
 
+    if args.checkpoint == '':
+        print('WARNING: Evaluating without any checkpoint to load model from.')
+
     parser_eval = None
-    if args.dataset[:10] == 'bdatasets.':
-        assert args.sequence_model
-        assert bdatasets is not None, '`bdatasets` not installed!'
-        parser_eval, clean_pred = _setup_bdatasets_parser(args)
+    if args.dataset.startswith('bdatasets.'):
+        assert args.sequence_model, 'bdatasets are for sequences'
+        parser_eval, clean_pred = setup_bdatasets_parser(
+            args=args, purpose='test', split=args.bdatasets_split or 'test',
+            )
 
     if args.sequence_model:
         assert args.num_classes is not None
@@ -140,7 +128,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
         assert hasattr(model, 'num_classes'), 'Model must have `num_classes` attr if not set on cmd line/config.'
         args.num_classes = model.num_classes
 
-    if args.checkpoint: # FIXME if no checkpoint, load last from folder?
+    if args.checkpoint: #
         load_checkpoint(model, args.checkpoint, args.use_ema)
 
     param_count = sum([m.numel() for m in model.parameters()])
@@ -193,7 +181,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
         real_labels = None
 
     crop_pct = 1.0 if test_time_pool else data_config['crop_pct']
-    loader = create_loader(
+    loader = custom_create_loader(
         dataset,
         input_size=data_config['input_size'],
         batch_size=args.batch_size,
@@ -213,64 +201,67 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
 
     model.eval()
 
+    output_dir = os.path.join(
+        args.output, args.experiment,
+        ''.join(('eval-', datetime.datetime.now().strftime('%Y-%m-%d-%H-%M-%S'))),
+        )
+    assert not os.path.isdir(output_dir)
+    os.makedirs(output_dir)
+
+    # TODO predict_sequence is outdated, not using things such as AMP.
+    # Nice to have, as similar in structure to old way, but outdated.
     preds, seq_prob, files, labels, digit_probs = predict_sequence(model, loader, True)
 
     print('Cleaning predictions and labels.')
     preds_clean = np.array(list(map(clean_pred, preds)))
     labels_clean = np.array(list(map(clean_pred, labels.astype(int))))
-    
+
     pred_df = pd.DataFrame({
         'filename_full': files,
         'label': labels_clean,
         'pred': preds_clean,
         'prob': seq_prob,
         })
-    
-    if False: # FIXME make part of args.
+
+    if args.return_individual_probs:
         for i, probs in enumerate(digit_probs.T):
             pred_df[f'prob_{i}'] = probs
 
-    # Identify most occuring labels - interesting to also look at performance
-    # when discarding those, as some cases are easy due to highly imbalanced
-    # classes, i.e. one or a few classes making up a large share of all the
-    # labels.
-    vals, counts = np.unique(labels_clean, return_counts=True)
-    sort_occ = pd.DataFrame({'vals': vals, 'counts': counts}).sort_values(
-        'counts', ascending=False,
-        )['vals'].values
+    eval_dfs = {'full': pred_df,}
+    if args.eval_plots_omit_most_occ > 0:
+        vals, counts = np.unique(labels_clean, return_counts=True)
+        sort_occ = pd.DataFrame({'vals': vals, 'counts': counts}).sort_values(
+            'counts', ascending=False,
+            )['vals'].values
+        eval_dfs = {
+            **eval_dfs,
+            **{f'excluding {tuple(sort_occ[0:i])}': pred_df[~pred_df['label'].isin(sort_occ[:i])]
+             for i in range(1, 1 + args.eval_plots_omit_most_occ)}
+            }
+        eval_dfs = {k: v for k, v in eval_dfs.items() if len(v) > 0}
 
-    eval_dfs = {
-        'full': pred_df,
-        f'excluding {tuple(sort_occ[0:1])}': pred_df[~pred_df['label'].isin(sort_occ[:1])],
-        f'excluding {tuple(sort_occ[0:2])}': pred_df[~pred_df['label'].isin(sort_occ[:2])],
-        f'excluding {tuple(sort_occ[0:3])}': pred_df[~pred_df['label'].isin(sort_occ[:3])],
-        }
-    eval_dfs = {k: v for k, v in eval_dfs.items() if len(v) > 0}
+    print(f'Writing output to "{output_dir}".')
 
     multiple_coverage_acc_plot(
         eval_dfs=eval_dfs,
-        fn_cov_acc_plot='test1.png', # FIXME
+        fn_cov_acc_plot=os.path.join(output_dir, 'cov_acc.png'),
         )
     multiple_certainty_acc_plot(
         eval_dfs=eval_dfs,
-        fn_cer_acc_plot='test2.png'
+        fn_cer_acc_plot=os.path.join(output_dir, 'cer_acc.png'),
         )
-
-    im_shape = tuple(args.input_size[-2:][::-1])
 
     montage_maker = MontageMaker(
-        files,
-        preds_clean,
-        seq_prob,
-        im_shape,
-        labels_clean,
+        files=files,
+        im_shape=tuple(args.input_size[-2:][::-1]),
+        preds=preds_clean,
+        seq_prob=seq_prob,
+        targets=labels_clean,
         )
     montage = montage_maker.build_correct_incorrect_montage(10)
-    cv2.imwrite('test3.png', montage)
+    cv2.imwrite(os.path.join(output_dir, 'montage.png'), montage)
 
-    pred_df.to_csv('test4.csv', index=False)
-
-    # return
+    pred_df.to_csv(os.path.join(output_dir, 'preds.csv'), index=False)
 
     with torch.no_grad():
         # warmup, reduce variability of first batch time, especially for comparing torchscript vs non
@@ -340,73 +331,80 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     return results
 
 
-def main(): # pylint: disable=C0116
+# def main(): # pylint: disable=C0116
+#     setup_default_logging()
+#     _, parser = construct_parser()
+#     args = parser.parse_args()
+#     model_cfgs = []
+#     model_names = []
+#     if os.path.isdir(args.checkpoint):
+#         # validate all checkpoints in a path with same model
+#         checkpoints = glob.glob(args.checkpoint + '/*.pth.tar')
+#         checkpoints += glob.glob(args.checkpoint + '/*.pth')
+#         model_names = list_models(args.model)
+#         model_cfgs = [(args.model, c) for c in sorted(checkpoints, key=natural_key)]
+#     else:
+#         if args.model == 'all':
+#             # validate all models in a list of names with pretrained checkpoints
+#             args.pretrained = True
+#             model_names = list_models(pretrained=True, exclude_filters=['*_in21k', '*_in22k'])
+#             model_cfgs = [(n, '') for n in model_names]
+#         elif not is_model(args.model):
+#             # model name doesn't exist, try as wildcard filter
+#             model_names = list_models(args.model)
+#             model_cfgs = [(n, '') for n in model_names]
+
+#     if len(model_cfgs):
+#         results_file = args.results_file or './results-all.csv'
+#         _logger.info('Running bulk validation on these pretrained models: {}'.format(', '.join(model_names)))
+#         results = []
+#         try:
+#             start_batch_size = args.batch_size
+#             for m, c in model_cfgs: # pylint: disable=C0103
+#                 batch_size = start_batch_size
+#                 args.model = m
+#                 args.checkpoint = c
+#                 result = OrderedDict(model=args.model)
+#                 r = {} # pylint: disable=C0103
+#                 while not r and batch_size >= args.num_gpu:
+#                     torch.cuda.empty_cache()
+#                     try:
+#                         args.batch_size = batch_size
+#                         print('Validating with batch size: %d' % args.batch_size)
+#                         r = validate(args) # pylint: disable=C0103
+#                     except RuntimeError as e: # pylint: disable=C0103
+#                         if batch_size <= args.num_gpu:
+#                             print("Validation failed with no ability to reduce batch size. Exiting.")
+#                             raise e
+#                         batch_size = max(batch_size // 2, args.num_gpu)
+#                         print("Validation failed, reducing batch size by 50%")
+#                 result.update(r)
+#                 if args.checkpoint:
+#                     result['checkpoint'] = args.checkpoint
+#                 results.append(result)
+#         except KeyboardInterrupt:
+#             pass
+#         results = sorted(results, key=lambda x: x['top1'], reverse=True)
+#         if len(results):
+#             write_results(results_file, results)
+#     else:
+#         validate(args)
+
+
+# def write_results(results_file, results): # pylint: disable=C0116
+#     with open(results_file, mode='w') as cf: # pylint: disable=C0103
+#         dw = csv.DictWriter(cf, fieldnames=results[0].keys()) # pylint: disable=C0103
+#         dw.writeheader()
+#         for r in results: # pylint: disable=C0103
+#             dw.writerow(r)
+#         cf.flush()
+
+
+def main():
     setup_default_logging()
-    _, parser = construct_parser()
-    args = parser.parse_args()
-    model_cfgs = []
-    model_names = []
-    if os.path.isdir(args.checkpoint):
-        # validate all checkpoints in a path with same model
-        checkpoints = glob.glob(args.checkpoint + '/*.pth.tar')
-        checkpoints += glob.glob(args.checkpoint + '/*.pth')
-        model_names = list_models(args.model)
-        model_cfgs = [(args.model, c) for c in sorted(checkpoints, key=natural_key)]
-    else:
-        if args.model == 'all':
-            # validate all models in a list of names with pretrained checkpoints
-            args.pretrained = True
-            model_names = list_models(pretrained=True, exclude_filters=['*_in21k', '*_in22k'])
-            model_cfgs = [(n, '') for n in model_names]
-        elif not is_model(args.model):
-            # model name doesn't exist, try as wildcard filter
-            model_names = list_models(args.model)
-            model_cfgs = [(n, '') for n in model_names]
+    args, _ = _parse_args()
 
-    if len(model_cfgs):
-        results_file = args.results_file or './results-all.csv'
-        _logger.info('Running bulk validation on these pretrained models: {}'.format(', '.join(model_names)))
-        results = []
-        try:
-            start_batch_size = args.batch_size
-            for m, c in model_cfgs: # pylint: disable=C0103
-                batch_size = start_batch_size
-                args.model = m
-                args.checkpoint = c
-                result = OrderedDict(model=args.model)
-                r = {} # pylint: disable=C0103
-                while not r and batch_size >= args.num_gpu:
-                    torch.cuda.empty_cache()
-                    try:
-                        args.batch_size = batch_size
-                        print('Validating with batch size: %d' % args.batch_size)
-                        r = validate(args) # pylint: disable=C0103
-                    except RuntimeError as e: # pylint: disable=C0103
-                        if batch_size <= args.num_gpu:
-                            print("Validation failed with no ability to reduce batch size. Exiting.")
-                            raise e
-                        batch_size = max(batch_size // 2, args.num_gpu)
-                        print("Validation failed, reducing batch size by 50%")
-                result.update(r)
-                if args.checkpoint:
-                    result['checkpoint'] = args.checkpoint
-                results.append(result)
-        except KeyboardInterrupt:
-            pass
-        results = sorted(results, key=lambda x: x['top1'], reverse=True)
-        if len(results):
-            write_results(results_file, results)
-    else:
-        validate(args)
-
-
-def write_results(results_file, results): # pylint: disable=C0116
-    with open(results_file, mode='w') as cf: # pylint: disable=C0103
-        dw = csv.DictWriter(cf, fieldnames=results[0].keys()) # pylint: disable=C0103
-        dw.writeheader()
-        for r in results: # pylint: disable=C0103
-            dw.writerow(r)
-        cf.flush()
+    validate(args)
 
 
 if __name__ == '__main__':

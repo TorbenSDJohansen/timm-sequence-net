@@ -264,6 +264,8 @@ def construct_parser(): # pylint: disable=R0915
                         help='Return prob. of each element in sequence when predicting.')
     parser.add_argument('--initial-log', action='store_true', default=False,
                         help='Whether to perform initial save of train and eval images.')
+    parser.add_argument('--eval-plots-omit-most-occ', type=int, default=0,
+                        help='Perform eval cer/acc and cov/acc plots with omitting most k common classes (of labels).')
     # TODO --from-experiment: Load settings from experiment, and let checkpoint
     # be the last.pth.tar. This is mostly similar to --config. Useful to test,
     # predict. Maybe also for training, where in this cast last.pth.tar will be
