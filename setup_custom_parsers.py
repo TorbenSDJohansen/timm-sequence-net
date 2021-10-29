@@ -8,8 +8,8 @@ Convenience functions to set up custom parsers, such as for `bdatasets`.
 """
 
 
-from timmsn.data.parsers import ParserSequenceNetv2
-from timmsn.utils import prepare_labels
+from timmsn.data.parsers import ParserSequenceNetv2, ParserSequenceNetPredict
+from timmsn.utils import prepare_labels, prepare_fnames
 
 try:
     import bdatasets
@@ -60,7 +60,15 @@ def _setup_bdatasets_test_parser(data_info: dict):
 
 
 def _setup_bdatasets_predict_parser(data_info: dict):
-    raise NotImplementedError
+    files = prepare_fnames(
+        cells=data_info['cells'],
+        root_images=data_info['root_images'],
+        filetypes=('jpg', 'png'),
+        )
+
+    parser_predict = ParserSequenceNetPredict(files)
+
+    return parser_predict
 
 
 def setup_bdatasets_parser(args, purpose: str, split: str = None):

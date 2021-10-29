@@ -6,4 +6,8 @@ Created on Thu Sep  2 14:09:10 2021
 """
 
 
-from .parser_sequence_net import ParserSequenceNet, ParserSequenceNetv2
+from .parser_sequence_net import (
+    ParserSequenceNet,
+    ParserSequenceNetv2,
+    ParserSequenceNetPredict,
+    )

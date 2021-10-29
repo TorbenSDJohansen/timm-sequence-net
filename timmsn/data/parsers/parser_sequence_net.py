@@ -139,3 +139,30 @@ class ParserSequenceNetv2(Parser):
         labels_1, labels_2 = split_sample(labels, split)
 
         return cls(labels_1), cls(labels_2)
+
+
+class ParserSequenceNetPredict(Parser):
+    def __init__(self, files: np.ndarray):
+        super().__init__()
+        self.files = files
+
+    def __getitem__(self, index):
+        path = self.files[index]
+        return open(path, 'rb'), None # None is the "label" - which is unknown.
+
+    def __len__(self):
+        return len(self.files)
+
+    def _filename(self, index, basename=False, absolute=False):
+        filename = self.files[index]
+        if basename:
+            filename = os.path.basename(filename)
+        elif not absolute:
+            filename = os.path.relpath(filename, self.root)
+        return filename
+
+    def lower(self): # Hack to avoid lower casting issue in timm.data.dataset_factory pylint: disable=C0116
+        return self
+
+    def startswith(self, argument): # Hack to avoid start swith issue in timm.data.dataset_factory pylint: disable=W0613, R0201, C0116
+        return False
