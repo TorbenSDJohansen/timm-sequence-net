@@ -14,7 +14,7 @@ from collections import OrderedDict
 from contextlib import suppress
 import datetime
 
-from cv2 import cv2
+import cv2
 
 import numpy as np
 import pandas as pd
@@ -259,7 +259,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
         targets=labels_clean,
         )
     montage = montage_maker.build_correct_incorrect_montage(10)
-    cv2.imwrite(os.path.join(output_dir, 'montage.png'), montage)
+    cv2.imwrite(os.path.join(output_dir, 'montage.png'), montage) # pylint: disable=E1101
 
     pred_df.to_csv(os.path.join(output_dir, 'preds.csv'), index=False)
 
