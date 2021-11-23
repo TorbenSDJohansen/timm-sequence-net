@@ -154,13 +154,13 @@ class MontageMaker():
 
         Parameters
         ----------
-        nb_each : TYPE
+        nb_each : int
             Number of rows of the montage, i.e. how many correct and incorrect
             predictions are shown.
 
         Returns
         -------
-        montage : TYPE
+        montage : np.ndarray
             Montage of images with predictions, certainties, and labels.
 
         """

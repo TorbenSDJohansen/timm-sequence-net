@@ -97,6 +97,19 @@ def _test():
             [-2, 10],
             ])
         )
+    
+    target = torch.Tensor([(0, 1)]).long()
+    output = (
+        torch.Tensor([
+            [10, 5, -1],
+            # [5, 5, 4],
+            ]),
+        torch.Tensor([
+            [2, 2],
+            # [-2, 10],
+            ])
+        )
+
     output_softmax = tuple([nn.functional.log_softmax(x, dim=1) for x in output])
 
     output_close = (
