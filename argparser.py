@@ -269,12 +269,20 @@ def construct_parser(): # pylint: disable=R0915
     # TODO --from-experiment: Load settings from experiment, and let checkpoint
     # be the last.pth.tar. This is mostly similar to --config. Useful to test,
     # predict. Maybe also for training, where in this cast last.pth.tar will be
-    # used as resume.
+    # used as --resume.
 
     # bdatasets extensions
     parser.add_argument('--bdatasets-evalset', default='test', type=str,
                         help='How to construct evaluation data when training and using bdatasets.')
     parser.add_argument('--bdatasets-split', default=None, type=str, choices=['train', 'test', 'predict'],
-                        help='Explicitly choode train/test/predict dataset. Default to appropriate (train to train, etc.)')
+                        help='Explicitly choose train/test/predict dataset. Default to appropriate (train to train, etc.)')
+    parser.add_argument('--bdatasets-formatter', default=None, type=str,
+                        help='Choose a formatter from bdatasets. Dataset default otherwise used if using a bdatasets dataset.')
+    parser.add_argument('--bdatasets-formatter-kwargs', default=None, type=str,
+                        help=(
+                            'Provide **kwargs for formatter construction, which is needed in some cases. ',
+                            'This should be provided in the form "kwarg1=XX:kwarg2=YY", i.e. : seperated.'
+                            )
+                        )
 
     return config_parser, parser

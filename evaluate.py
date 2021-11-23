@@ -263,6 +263,8 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
 
     pred_df.to_csv(os.path.join(output_dir, 'preds.csv'), index=False)
 
+    return # FIXME
+
     with torch.no_grad():
         # warmup, reduce variability of first batch time, especially for comparing torchscript vs non
         input = torch.randn((args.batch_size,) + tuple(data_config['input_size'])).cuda() # pylint: disable=E1101

@@ -5,6 +5,10 @@ Created on Wed Oct 27 09:25:09 2021
 @author: sa-tsdj
 
 Convenience functions to set up custom parsers, such as for `bdatasets`.
+
+Also allows choosing formatter as part of the argparser.
+
+Finally uses dataset defaults formatter and number of classes if not provided.
 """
 
 
@@ -15,6 +19,27 @@ try:
     import bdatasets
 except ImportError:
     bdatasets = None
+
+
+def _setup_bdatasets_formatter(args):
+    kwargs = {}
+
+    if args.bdatasets_formatter_kwargs is not None:
+        print(f'Formatter kwargs provided: {args.bdatasets_formatter_kwargs}.')
+
+        for kwarg in args.bdatasets_formatter_kwargs.split(':'):
+            key, val = ''.join([x for x in kwarg if x != ' ']).lower().split('=')
+
+            assert key not in kwargs.keys()
+            kwargs[key] = val
+
+        print(f'Formatted formatter kwargs: {kwargs}.')
+
+    formatter = bdatasets.formatters.create_formatter(
+        args.bdatasets_formatter, **kwargs,
+        )
+
+    return formatter.transform_label, formatter.clean_pred, formatter.num_classes
 
 
 def _setup_bdatasets_train_eval_parsers(args, data_info: dict, dataset: str):
@@ -76,6 +101,9 @@ def setup_bdatasets_parser(args, purpose: str, split: str = None):
     Set up `bdatasets` parser(s) - two in the case of training, where an eval
     parser is also returned.
 
+    Also set up formatter (both transform_label and clean_pred). If not
+    provided as argument, use default from dataset.
+
     Parameters
     ----------
     args : Namespace
@@ -111,9 +139,16 @@ def setup_bdatasets_parser(args, purpose: str, split: str = None):
     print(f'Setting up `bdataset` dataset "{dataset}". Split: "{split}".')
     data_info = bdatasets.create_dataset(dataset, split)
 
+    if args.bdatasets_formatter is not None:
+        data_info['transform_label'], data_info['clean_pred'], num_classes = _setup_bdatasets_formatter(args)
+        print(f'')
+    else:
+        print('`--bdatasets-formatter` not specified. Using dataset default.')
+        num_classes = data_info['num_classes']
+
     if args.num_classes is None:
-        args.num_classes = data_info['num_classes']
-        print(f'`--num-classes` not specified. Using dataset default: {args.num_classes}')
+        args.num_classes = num_classes
+        print(f'`--num-classes` not specified. Using formatter or dataset default: {num_classes}')
 
     if purpose == 'train':
         return (*_setup_bdatasets_train_eval_parsers(args, data_info, dataset), data_info['clean_pred'])
