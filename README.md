@@ -27,7 +27,7 @@ Changed which are not backward compatible are to be expected.
 - [ ] Augmentation: Several data augmentation techniques/regularizations need to be changed, such as MixUp. These can potentially be changed, i.e. MixUp seperately for each element of sequence.
 - [ ] Structuring: Consider moving a lot of argparse, setup, etc. code to somewhere - maybe even in `timmsn`. This also leaves train, test, etc. script more similar to PyTorch Image Models.
 - [ ] Parsers: Allow for .csv or similar, where one column of each element in sequence, as labels.
-- [ ] Experiments with initial transform as ResizePad, or other method to handler images of very different aspect ratios.
+- [ ] Experiments with initial transform as ResizePad, or other method to handle images of very different aspect ratios.
 
 ## Train, Validation, Inference Scripts
 TODO.
