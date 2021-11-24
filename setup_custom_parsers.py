@@ -84,11 +84,11 @@ def _setup_bdatasets_test_parser(data_info: dict):
     return parser_test
 
 
-def _setup_bdatasets_predict_parser(data_info: dict):
+def _setup_bdatasets_predict_parser(data_info: dict, filetypes=('jpg', 'png')):
     files = prepare_fnames(
         cells=data_info['cells'],
         root_images=data_info['root_images'],
-        filetypes=('jpg', 'png'),
+        filetypes=filetypes,
         )
 
     parser_predict = ParserSequenceNetPredict(files)
