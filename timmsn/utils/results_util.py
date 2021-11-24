@@ -236,8 +236,12 @@ def predict_sequence( # pylint: disable=R0914, R0912
     assert not model.training
 
     probabilities = []
-    files = loader.dataset.parser.samples[:, 0]
     labels = []
+
+    if hasattr(loader.dataset.parser, 'files'):
+        files = loader.dataset.parser.files
+    else:
+        files = loader.dataset.parser.samples[:, 0]
 
     for batch_idx, batch in enumerate(loader, start=1):
         if batch_idx % 10 == 0:
