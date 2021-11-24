@@ -7,7 +7,6 @@ Created on Fri Oct 29 10:20:45 2021
 
 
 import os
-import time
 import logging
 import datetime
 
@@ -19,7 +18,7 @@ import pandas as pd
 
 from timm.models import apply_test_time_pool
 from timm.data import resolve_data_config, create_dataset
-from timm.utils import AverageMeter, setup_default_logging
+from timm.utils import setup_default_logging
 
 # timmsn imports
 from timmsn.utils import (
@@ -34,7 +33,7 @@ from setup_custom_parsers import setup_bdatasets_parser
 from main import _parse_args
 
 torch.backends.cudnn.benchmark = True
-_logger = logging.getLogger('inference')
+_logger = logging.getLogger('inference') # pylint: disable=C0103
 
 def main():
     setup_default_logging()
@@ -67,7 +66,7 @@ def main():
         checkpoint_path=args.checkpoint,
         )
 
-    _logger.info('Model %s created, param count: %d' %
+    _logger.info('Model %s created, param count: %d' % # pylint: disable=W1201
                  (args.model, sum([m.numel() for m in model.parameters()])))
 
     config = resolve_data_config(vars(args), model=model)
@@ -95,26 +94,22 @@ def main():
 
     model.eval()
 
-    #################
-
     output_dir = os.path.join(
         args.output, args.experiment,
-        ''.join(('eval-', datetime.datetime.now().strftime('%Y-%m-%d-%H-%M-%S'))),
+        ''.join(('pred-', datetime.datetime.now().strftime('%Y-%m-%d-%H-%M-%S'))),
         )
     assert not os.path.isdir(output_dir)
     os.makedirs(output_dir)
 
     # TODO predict_sequence is outdated, not using things such as AMP.
     # Nice to have, as similar in structure to old way, but outdated.
-    preds, seq_prob, files, labels, digit_probs = predict_sequence(model, loader, False)
+    preds, seq_prob, files, _, digit_probs = predict_sequence(model, loader, False)
 
     print('Cleaning predictions and labels.')
     preds_clean = np.array(list(map(clean_pred, preds)))
-    labels_clean = np.array(list(map(clean_pred, labels.astype(int))))
 
     pred_df = pd.DataFrame({
         'filename_full': files,
-        'label': labels_clean,
         'pred': preds_clean,
         'prob': seq_prob,
         })
@@ -122,19 +117,6 @@ def main():
     if args.return_individual_probs:
         for i, probs in enumerate(digit_probs.T):
             pred_df[f'prob_{i}'] = probs
-
-    eval_dfs = {'full': pred_df,}
-    if args.eval_plots_omit_most_occ > 0:
-        vals, counts = np.unique(labels_clean, return_counts=True)
-        sort_occ = pd.DataFrame({'vals': vals, 'counts': counts}).sort_values(
-            'counts', ascending=False,
-            )['vals'].values
-        eval_dfs = {
-            **eval_dfs,
-            **{f'excluding {tuple(sort_occ[0:i])}': pred_df[~pred_df['label'].isin(sort_occ[:i])]
-               for i in range(1, 1 + args.eval_plots_omit_most_occ)}
-            }
-        eval_dfs = {k: v for k, v in eval_dfs.items() if len(v) > 0}
 
     print(f'Writing output to "{output_dir}".')
 
@@ -149,35 +131,6 @@ def main():
     cv2.imwrite(os.path.join(output_dir, 'montage.png'), montage) # pylint: disable=E1101
 
     pred_df.to_csv(os.path.join(output_dir, 'preds.csv'), index=False)
-
-    #################
-
-    k = min(args.topk, args.num_classes)
-    batch_time = AverageMeter()
-    end = time.time()
-    topk_ids = []
-    with torch.no_grad():
-        for batch_idx, (input, _) in enumerate(loader):
-            input = input.cuda()
-            labels = model(input)
-            topk = labels.topk(k)[1]
-            topk_ids.append(topk.cpu().numpy())
-
-            # measure elapsed time
-            batch_time.update(time.time() - end)
-            end = time.time()
-
-            if batch_idx % args.log_freq == 0:
-                _logger.info('Predict: [{0}/{1}] Time {batch_time.val:.3f} ({batch_time.avg:.3f})'.format(
-                    batch_idx, len(loader), batch_time=batch_time))
-
-    topk_ids = np.concatenate(topk_ids, axis=0)
-
-    with open(os.path.join(args.output_dir, './topk_ids.csv'), 'w') as out_file:
-        filenames = loader.dataset.filenames(basename=True)
-        for filename, label in zip(filenames, topk_ids):
-            out_file.write('{0},{1}\n'.format(
-                filename, ','.join([str(v) for v in label])))
 
 
 if __name__ == '__main__':
