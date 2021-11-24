@@ -78,9 +78,10 @@ class ParserSequenceNet(Parser):
 
 
 class ParserSequenceNetv2(Parser):
-    def __init__(self, samples: np.ndarray):
+    def __init__(self, samples: np.ndarray, nb_dropped: int = None):
         super().__init__()
         self.samples = samples
+        self.nb_dropped = nb_dropped
 
     def __getitem__(self, index):
         path, target = self.samples[index]
@@ -134,7 +135,7 @@ class ParserSequenceNetv2(Parser):
         print(f'Dropped {nb_dropped} observations due to bad labels.')
 
         if split == 0:
-            return cls(labels)
+            return cls(labels, nb_dropped)
 
         labels_1, labels_2 = split_sample(labels, split)
 

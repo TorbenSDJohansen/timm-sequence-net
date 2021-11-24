@@ -13,7 +13,7 @@ import argparse
 def construct_parser(): # pylint: disable=R0915
     ''' Construct general-case parser, to be used for training, evaluation,
     and predicting. This is possible as all non-used arguments are ignored, and
-    all arguments has defaults.
+    all arguments have defaults.
 
     '''
     # The first arg parser parses out only the --config argument, this argument is used to
