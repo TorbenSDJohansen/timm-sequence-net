@@ -5,9 +5,8 @@ Created on Sun Sep 26 13:41:35 2021
 @author: sa-tsdj
 """
 
+
 import os
-# import csv
-# import glob
 import time
 import logging
 from collections import OrderedDict
@@ -26,8 +25,6 @@ import torch.nn.parallel
 from timm.models import (
     apply_test_time_pool,
     load_checkpoint,
-    # is_model,
-    # list_models,
     )
 from timm.data import (
     create_dataset,
@@ -37,7 +34,6 @@ from timm.data import (
 from timm.utils import (
     accuracy,
     AverageMeter,
-    # natural_key,
     setup_default_logging,
     set_jit_legacy,
     )
@@ -76,7 +72,7 @@ except AttributeError:
 torch.backends.cudnn.benchmark = True
 _logger = logging.getLogger('validate') # pylint: disable=C0103
 
-def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
+def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R0914, R0912, R0915
     args.pretrained = args.pretrained or not args.checkpoint
 
     if args.checkpoint == '':
@@ -132,7 +128,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
         load_checkpoint(model, args.checkpoint, args.use_ema)
 
     param_count = sum([m.numel() for m in model.parameters()])
-    _logger.info('Model %s created, param count: %d' % (args.model, param_count))
+    _logger.info('Model %s created, param count: %d' % (args.model, param_count)) # pylint: disable=W1201
 
     data_config = resolve_data_config(vars(args), model=model, use_test_size=True, verbose=True)
     test_time_pool = False
@@ -236,7 +232,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
         eval_dfs = {
             **eval_dfs,
             **{f'excluding {tuple(sort_occ[0:i])}': pred_df[~pred_df['label'].isin(sort_occ[:i])]
-             for i in range(1, 1 + args.eval_plots_omit_most_occ)}
+               for i in range(1, 1 + args.eval_plots_omit_most_occ)}
             }
         eval_dfs = {k: v for k, v in eval_dfs.items() if len(v) > 0}
 
@@ -263,11 +259,12 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
 
     pred_df.to_csv(os.path.join(output_dir, 'preds.csv'), index=False)
 
-    return # FIXME
+    if not perform_old_eval:
+        return None
 
     with torch.no_grad():
         # warmup, reduce variability of first batch time, especially for comparing torchscript vs non
-        input = torch.randn((args.batch_size,) + tuple(data_config['input_size'])).cuda() # pylint: disable=E1101
+        input = torch.randn((args.batch_size,) + tuple(data_config['input_size'])).cuda() # pylint: disable=E1101, W0622
         if args.channels_last:
             input = input.contiguous(memory_format=torch.channels_last) # pylint: disable=E1101
         model(input)
@@ -291,11 +288,9 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
                 real_labels.add_result(output)
 
             # measure accuracy and record loss
-            # acc1, acc5 = validate_accuracy_fn(output.detach(), target, topk=(1, 5))
             acc1, acc5 = validate_accuracy_fn(output, target, topk=(1, 5))
             losses.update(loss.item(), input.size(0))
-            # top1.update(acc1.item(), input.size(0))
-            # top5.update(acc5.item(), input.size(0))
+
             top1.update(acc1.item(), target.size(0))
             top5.update(acc5.item(), target.size(0))
 
@@ -331,75 +326,6 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
         results['top1'], results['top1_err'], results['top5'], results['top5_err']))
 
     return results
-
-
-# def main(): # pylint: disable=C0116
-#     setup_default_logging()
-#     _, parser = construct_parser()
-#     args = parser.parse_args()
-#     model_cfgs = []
-#     model_names = []
-#     if os.path.isdir(args.checkpoint):
-#         # validate all checkpoints in a path with same model
-#         checkpoints = glob.glob(args.checkpoint + '/*.pth.tar')
-#         checkpoints += glob.glob(args.checkpoint + '/*.pth')
-#         model_names = list_models(args.model)
-#         model_cfgs = [(args.model, c) for c in sorted(checkpoints, key=natural_key)]
-#     else:
-#         if args.model == 'all':
-#             # validate all models in a list of names with pretrained checkpoints
-#             args.pretrained = True
-#             model_names = list_models(pretrained=True, exclude_filters=['*_in21k', '*_in22k'])
-#             model_cfgs = [(n, '') for n in model_names]
-#         elif not is_model(args.model):
-#             # model name doesn't exist, try as wildcard filter
-#             model_names = list_models(args.model)
-#             model_cfgs = [(n, '') for n in model_names]
-
-#     if len(model_cfgs):
-#         results_file = args.results_file or './results-all.csv'
-#         _logger.info('Running bulk validation on these pretrained models: {}'.format(', '.join(model_names)))
-#         results = []
-#         try:
-#             start_batch_size = args.batch_size
-#             for m, c in model_cfgs: # pylint: disable=C0103
-#                 batch_size = start_batch_size
-#                 args.model = m
-#                 args.checkpoint = c
-#                 result = OrderedDict(model=args.model)
-#                 r = {} # pylint: disable=C0103
-#                 while not r and batch_size >= args.num_gpu:
-#                     torch.cuda.empty_cache()
-#                     try:
-#                         args.batch_size = batch_size
-#                         print('Validating with batch size: %d' % args.batch_size)
-#                         r = validate(args) # pylint: disable=C0103
-#                     except RuntimeError as e: # pylint: disable=C0103
-#                         if batch_size <= args.num_gpu:
-#                             print("Validation failed with no ability to reduce batch size. Exiting.")
-#                             raise e
-#                         batch_size = max(batch_size // 2, args.num_gpu)
-#                         print("Validation failed, reducing batch size by 50%")
-#                 result.update(r)
-#                 if args.checkpoint:
-#                     result['checkpoint'] = args.checkpoint
-#                 results.append(result)
-#         except KeyboardInterrupt:
-#             pass
-#         results = sorted(results, key=lambda x: x['top1'], reverse=True)
-#         if len(results):
-#             write_results(results_file, results)
-#     else:
-#         validate(args)
-
-
-# def write_results(results_file, results): # pylint: disable=C0116
-#     with open(results_file, mode='w') as cf: # pylint: disable=C0103
-#         dw = csv.DictWriter(cf, fieldnames=results[0].keys()) # pylint: disable=C0103
-#         dw.writeheader()
-#         for r in results: # pylint: disable=C0103
-#             dw.writerow(r)
-#         cf.flush()
 
 
 def main():
