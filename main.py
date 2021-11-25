@@ -144,7 +144,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         torch.distributed.init_process_group(backend='nccl', init_method='env://')
         args.world_size = torch.distributed.get_world_size()
         args.rank = torch.distributed.get_rank()
-        _logger.info('Training in distributed mode with multiple processes, 1 GPU per process. Process %d, total %d.'
+        _logger.info('Training in distributed mode with multiple processes, 1 GPU per process. Process %d, total %d.' # pylint: disable=W1201
                      % (args.rank, args.world_size))
     else:
         _logger.info('Training with a single process on 1 GPUs.')
@@ -187,7 +187,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         args.num_classes = model.num_classes
 
     if args.local_rank == 0:
-        _logger.info(
+        _logger.info( # pylint: disable=W1202
             f'Model {safe_model_name(args.model)} created, param count:{sum([m.numel() for m in model.parameters()])}')
 
     data_config = resolve_data_config(vars(args), model=model, verbose=args.local_rank == 0)
@@ -288,7 +288,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         lr_scheduler.step(start_epoch)
 
     if args.local_rank == 0:
-        _logger.info('Scheduled epochs: {}'.format(num_epochs))
+        _logger.info('Scheduled epochs: {}'.format(num_epochs)) # pylint: disable=W1202
 
     # create the train and eval datasets
     dataset_train = create_dataset(
@@ -466,7 +466,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     except KeyboardInterrupt:
         pass
     if best_metric is not None:
-        _logger.info('*** Best metric: {0} (epoch {1})'.format(best_metric, best_epoch))
+        _logger.info('*** Best metric: {0} (epoch {1})'.format(best_metric, best_epoch)) # pylint: disable=W1202
 
 
 def train_one_epoch( # pylint: disable=R0913, R0914, R0912, R0915, C0116
@@ -609,6 +609,8 @@ def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='',
                 target = target[0:target.size(0):reduce_factor]
 
             loss = loss_fn(output, target)
+
+            # FIXME better naming. Remember also in eval script. Change logging
             acc1, acc5 = accuracy_fn(output, target, topk=(1, 5))
 
             if args.distributed:
