@@ -1,9 +1,6 @@
 #!/usr/bin/env python3
 """
-This script was started from PyTorch Image Models by Ross Wightman.
-See https://github.com/rwightman/pytorch-image-models
-
-Modified by tsdj to fit into SequenceNet structure.
+@author: sa-tsdj
 """
 
 import time

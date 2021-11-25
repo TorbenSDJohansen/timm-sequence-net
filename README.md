@@ -18,7 +18,7 @@ Most of what `timmsn` is able to do, it is able to do by relying on PyTorch Imag
 Thanks to Ross Wightman and all the contributors of PyTorch Image Models for their amazing work.
 
 PyTorch Image Models Sequence Net is at a very early stage in development and is under heavy development.
-Changed which are not backward compatible are to be expected.
+Changes which are not backward compatible are to be expected.
 
 ## TODO
 
@@ -28,22 +28,15 @@ Changed which are not backward compatible are to be expected.
 - [ ] Structuring: Consider moving a lot of argparse, setup, etc. code to somewhere - maybe even in `timmsn`. This also leaves train, test, etc. script more similar to PyTorch Image Models.
 - [ ] Parsers: Allow for .csv or similar, where one column of each element in sequence, as labels.
 - [ ] Experiments with initial transform as ResizePad, or other method to handle images of very different aspect ratios.
+- [ ] Results for comparing/benchmarking models. Maybe suite of (b)datasets.
+- [ ] Some way of making configs easily - maybe GUI for making those.
+- [ ] Transfer learning from our datasets. Idea: Add new models with `timm` model registry, and then point to our weights. But maybe also simpler option, not relying on adding model to repository. Check if '--initial-checkpoint' can serve this purpose.
 
 ## Train, Validation, Inference Scripts
 TODO.
 
 ## Licenses
-
-### Code
-TODO.
-
-### Pretrained Weights
-From PyTorch Image Models:
-"So far all of the pretrained weights available here are pretrained on ImageNet with a select few that have some additional pretraining (see extra note below). ImageNet was released for non-commercial research purposes only (https://image-net.org/download). It's not clear what the implications of that are for the use of pretrained weights from that dataset. Any models I have trained with ImageNet are done for research purposes and one should assume that the original dataset license applies to the weights. It's best to seek legal advice if you intend to use the pretrained weights in a commercial product."
-
-#### Pretrained on more than ImageNet
-From PyTorch Image Models:
-"Several weights included or references here were pretrained with proprietary datasets that I do not have access to. These include the Facebook WSL, SSL, SWSL ResNe(Xt) and the Google Noisy Student EfficientNet models. The Facebook models have an explicit non-commercial license (CC-BY-NC 4.0, https://github.com/facebookresearch/semi-supervised-ImageNet1K-models, https://github.com/facebookresearch/WSL-Images). The Google models do not appear to have any restriction beyond the Apache 2.0 license (and ImageNet concerns). In either case, you should contact Facebook or Google with any questions."
+See Pytorch Image Models: https://github.com/rwightman/pytorch-image-models#licenses
 
 ## Citing
 
