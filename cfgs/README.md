@@ -56,7 +56,7 @@ When resuming training you also need to specify from which checkpoint.
     * `--warmup-epochs`: If changing the number of epochs, you may also want to change the number of warmup epochs. For example, if training for very few epochs, using 10 for warmup might be too many. Consider lowering it in this case.
 
 Finally, note that in some more niche cases, you may want to explicitly control the formatter.
-An example of such a case is when you have trained a model on a dataset with sequence length $X$ and you then want to use it on a dataset with default formatter leading to a sequence length $Y$, $X\neq Y$.
+An example of such a case is when you have trained a model on a dataset with sequence length <img src="https://render.githubusercontent.com/render/math?math=X"> and you then want to use it on a dataset with default formatter leading to a sequence length <img src="https://render.githubusercontent.com/render/math?math=Y">, <img src="https://render.githubusercontent.com/render/math?math=X\neq Y">.
 You can then manually change it using the command below:
 * `--bdatasets-formatter`: Specify the formatter to use for a `bdatasets` dataset. To see a list of available formatters, us the `list_formatters()` function from `bdatasets.formatters`.
 
@@ -90,7 +90,7 @@ The most common arguments that might require specification are listed and discus
 * `--return-individual-probs`: In file with predictions (`preds.csv`), also include probability measure for each individual element in the sequence (rather than only the overall probability for the entire sequence).
 
 Below is only relevant for evaluation and not prediction:
-* `--eval-plots-omit-most-occ`: In plots (`cer_acc.png` and `cov_acc.png`), also add lines where the most common $k$ unique labels are omitted. This is useful to evaluate performance in imbalanced data, such as when one class makes up a large share of all sequences.
+* `--eval-plots-omit-most-occ`: In plots (`cer_acc.png` and `cov_acc.png`), also add lines where the most common *k* unique labels are omitted. This is useful to evaluate performance in imbalanced data, such as when one class makes up a large share of all sequences.
 
 
 
