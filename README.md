@@ -3,6 +3,7 @@ Extension of PyTorch Image Models (https://github.com/rwightman/pytorch-image-mo
 
 - [Introduction](#introduction)
 - [TODO](#todo)
+- [Installation](#installation)
 - [Train, Validation, Inference Scripts](#train-validation-inference-scripts)
 - [Licenses](#licenses)
 - [Citing](#citing)
@@ -31,6 +32,21 @@ Changes which are not backward compatible are to be expected.
 - [ ] Results for comparing/benchmarking models. Maybe suite of (b)datasets.
 - [ ] Some way of making configs easily - maybe GUI for making those.
 - [ ] Transfer learning from our datasets. Idea: Add new models with `timm` model registry, and then point to our weights. But maybe also simpler option, not relying on adding model to repository. Check if '--initial-checkpoint' can serve this purpose.
+
+## Installation
+
+After making sure all dependencies are installed, use the following code to install `timmsn`.
+```
+$ cd location/of/timm-sequence-net
+$ pip install -e .
+```
+
+Note that `timmsn` is particularly useful with `bdatasets`.
+To install it, use the following code:
+```
+$ cd location/of/bdatasets
+$ pip install -e .
+```
 
 ## Train, Validation, Inference Scripts
 TODO.
