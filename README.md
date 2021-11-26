@@ -33,6 +33,7 @@ Changes which are not backward compatible are to be expected.
 - [ ] Some way of making configs easily - maybe GUI for making those.
 - [ ] Transfer learning from our datasets. Idea: Add new models with `timm` model registry, and then point to our weights. But maybe also simpler option, not relying on adding model to repository. Check if '--initial-checkpoint' can serve this purpose.
 - [ ] Avoid double-loading weights when using pretrained and then overriding by checkpoint.
+- [ ] Improve example cfgs, for example add the initial logging of images part.
 
 ## Installation
 

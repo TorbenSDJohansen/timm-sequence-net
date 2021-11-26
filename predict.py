@@ -30,7 +30,7 @@ from timmsn.data import custom_create_loader
 
 # other imports
 from setup_custom_parsers import setup_bdatasets_parser
-from main import _parse_args
+from train import _parse_args
 
 torch.backends.cudnn.benchmark = True
 _logger = logging.getLogger('inference') # pylint: disable=C0103
