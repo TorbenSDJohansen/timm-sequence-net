@@ -4,7 +4,7 @@ Extension of PyTorch Image Models (https://github.com/rwightman/pytorch-image-mo
 - [Introduction](#introduction)
 - [TODO](#todo)
 - [Installation](#installation)
-- [Train, Validation, Inference Scripts](#train-validation-inference-scripts)
+- [Train, Validation, Inference Scripts](#train-evaluation-prediction-scripts)
 - [Licenses](#licenses)
 - [Citing](#citing)
 
@@ -32,6 +32,7 @@ Changes which are not backward compatible are to be expected.
 - [ ] Results for comparing/benchmarking models. Maybe suite of (b)datasets.
 - [ ] Some way of making configs easily - maybe GUI for making those.
 - [ ] Transfer learning from our datasets. Idea: Add new models with `timm` model registry, and then point to our weights. But maybe also simpler option, not relying on adding model to repository. Check if '--initial-checkpoint' can serve this purpose.
+- [ ] Avoid double-loading weights when using pretrained and then overriding by checkpoint.
 
 ## Installation
 
@@ -48,8 +49,34 @@ $ cd location/of/bdatasets
 $ pip install -e .
 ```
 
-## Train, Validation, Inference Scripts
-TODO.
+## Train, Evaluation, Prediction Scripts
+This repository also includes scripts for training models, evaluating models, and using models for prediction.
+In all cases, there are many arguments and more arguments will be added over time.
+Not all of them are particularly important but instead rather niche.
+However, if you would like to see all arguments see `argparser.py` and the comments therein.
+
+Rather than manually trying to set all arguments, it is recommended to use a configuration file, of which there are some useful examples in `./cfgs/`.
+In that folder, it is explained how to use configuration files, and also which other arguments should be provided.
+Before continuing, it is useful to read all the information in there.
+
+Below it is shown (note that `bdatasets` is required for this) how to:
+1) Train an EfficientNetV2-S on dates from Danish death certificates we labelled internally of the sequence DD-M-YYYY, using 5% of the training data for evaluation while training at resolution 160x352.
+2) Evaluating the model on the corresponding test split.
+3) Using the model to predict.
+```
+$ python train.py --dataset bdatasets.dc_manual_dates_ddmyyyy --bdatasets-evalset train-split-0.05 --input-size 3 160 352 --output Z:\faellesmappe\tsdj\SequenceNetV2-tutorial --experiment effnet-v2 --config cfgs/efficientnetv2_s.yaml
+$ python evaluate.py --dataset bdatasets.dc_manual_dates_ddmyyyy --input-size 3 160 352 --output Z:\faellesmappe\tsdj\SequenceNetV2-tutorial --experiment effnet-v2 --config cfgs/efficientnetv2_s.yaml --checkpoint Z:\faellesmappe\tsdj\SequenceNetV2-tutorial\effnet-v2\last.pth.tar
+$ python predict.py --dataset bdatasets.dc_manual_dates_ddmyyyy --input-size 3 160 352 --output Z:\faellesmappe\tsdj\SequenceNetV2-tutorial --experiment effnet-v2 --config cfgs/efficientnetv2_s.yaml --checkpoint Z:\faellesmappe\tsdj\SequenceNetV2-tutorial\effnet-v2\last.pth.tar
+```
+
+To resume training from a checkpoint, simply add `--checkpoint path/to/checkpoint/name-of-checkpoint.pth.tar` to the training example above.
+
+To evaluate the model just trained on another dataset (in this case dates form Danish death certificates labelled by the Danish National Archive; `bdatasets.dc_na_dates_ddmyyyy`), use the command below:
+```
+$ python evaluate.py --dataset bdatasets.dc_na_dates_ddmyyyy --input-size 3 160 352 --output Z:\faellesmappe\tsdj\SequenceNetV2-tutorial --experiment effnet-v2 --config cfgs/efficientnetv2_s.yaml --checkpoint Z:\faellesmappe\tsdj\SequenceNetV2-tutorial\effnet-v2\last.pth.tar
+```
+Note that this saves the evaluation output in the same output folder as the model.
+See the comments in `./cfgs/` on how to change this, if desired.
 
 ## Licenses
 See Pytorch Image Models: https://github.com/rwightman/pytorch-image-models#licenses

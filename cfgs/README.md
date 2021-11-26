@@ -49,7 +49,7 @@ When resuming training you also need to specify from which checkpoint.
 
 ### Other noteworthy arguments
 
-* `--model`: Use this to experiment with other models. To see which models are available, use the `list_models()` function from `bdatasets`.
+* `--model`: Use this to experiment with other models. To see which models are available, use the `list_models()` function from `timmsn`.
 * `--batch-size`: Specify the batch size.
     * `--lr`: When changing the batch size, it is recommended to also change to learning rate. As a rule of thumb, double the learning rate when you double the batch size.
 * `--epochs`: For very large datasets, the default number of epochs might be too large (and the other way around for small datasets). 
