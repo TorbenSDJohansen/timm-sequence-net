@@ -36,6 +36,10 @@ Changes which are not backward compatible are to be expected.
 - [ ] Improve example cfgs, for example add the initial logging of images part.
 - [ ] Change raw links to prettier format.
 - [ ] Have --checkpoint serve as --resume when training if --resume not specified.
+- [ ] Transfer learning experiments: Which learning rate, how many steps, disable weight decay, disable or lower other regularization, disable or lower augmentation? See EfficientNetV2 paper as starting point.
+- [ ] (Maybe) Some of way controlling training length and potentially length of warmup by specifying number of steps. Not too difficult to do approximately, provided OK to use this only to implicitly control current epochs args. This is useful if using, e.g., fixed 10k steps TL settings.
+- [ ] Make use of the args.yaml file in experiment folder for easily resuming training, evaluating, etc.
+- [ ] Requirements file for installation.
 
 ## Installation
 
