@@ -51,6 +51,7 @@ def _setup_bdatasets_train_eval_parsers(args, data_info: dict, dataset: str):
 
     bdataset_evalset = args.bdatasets_evalset
     if bdataset_evalset == 'test':
+        print('Using test set for evaluation during training.')
         parser_train = ParserSequenceNetv2.constructor(
             labels_raw=labels_raw_train,
             transform_to_label=data_info['transform_label'],
@@ -58,6 +59,7 @@ def _setup_bdatasets_train_eval_parsers(args, data_info: dict, dataset: str):
         data_info_test = bdatasets.create_dataset(dataset, 'test')
         parser_eval = _setup_bdatasets_test_parser(data_info_test)
     elif bdataset_evalset.startswith('train-split-'):
+        print('Using a training split for evaluation during training.')
         parser_train, parser_eval = ParserSequenceNetv2.constructor(
             labels_raw=labels_raw_train,
             transform_to_label=data_info['transform_label'],
