@@ -35,6 +35,7 @@ Changes which are not backward compatible are to be expected.
 - [ ] Avoid double-loading weights when using pretrained and then overriding by checkpoint.
 - [ ] Improve example cfgs, for example add the initial logging of images part.
 - [ ] Change raw links to prettier format.
+- [ ] Have --checkpoint serve as --resume when training if --resume not specified.
 
 ## Installation
 
@@ -71,7 +72,7 @@ $ python evaluate.py --dataset bdatasets.dc_manual_dates_ddmyyyy --input-size 3 
 $ python predict.py --dataset bdatasets.dc_manual_dates_ddmyyyy --input-size 3 160 352 --output Z:\faellesmappe\tsdj\SequenceNetV2-tutorial --experiment effnet-v2 --config cfgs/efficientnetv2_s.yaml --checkpoint Z:\faellesmappe\tsdj\SequenceNetV2-tutorial\effnet-v2\last.pth.tar
 ```
 
-To resume training from a checkpoint, simply add `--checkpoint path/to/checkpoint/name-of-checkpoint.pth.tar` to the training example above.
+To resume training from a checkpoint, simply add `--resume path/to/checkpoint/name-of-checkpoint.pth.tar` to the training example above.
 
 To evaluate the model just trained on another dataset (in this case dates form Danish death certificates labelled by the Danish National Archive; `bdatasets.dc_na_dates_ddmyyyy`), use the command below:
 ```

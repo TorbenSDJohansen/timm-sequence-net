@@ -45,7 +45,7 @@ Note that when using a `bdatasets` dataset and the formatter for the labels is n
 * `--input-size`: The image size at which you want to train. If you want to train at 160x352, use `--input-size 3 160 352`.
 
 When resuming training you also need to specify from which checkpoint.
-* `--checkpoint`: The checkpoint to resume training from. 
+* `--resume`: The checkpoint to resume training from. 
 
 ### Other noteworthy arguments
 
@@ -70,7 +70,7 @@ However, if you would like to see all arguments see `argparser.py` and the comme
 
 Evaluating a trained model or using a trained model to predict follows the same format as training.
 Indeed, it is valid to use **exactly** the same arguments and/or configuration file.
-However, do note one important thing: Specifying `--checkpoint` as discussed above is needed to actually load the trained model. 
+However, do note one important thing: Specifying `--checkpoint` is needed to actually load the trained model. 
 
 By not changing anything (but making sure to specify the checkpoint) and using a `bdatasets` dataset, the following occurs depending on whether `evaluate.py` or `predict.py` is specified:
 * `evaluate.py`: Inside the folder for the run (as determined by `--output` and `--experiment`; see above for more details), an evaluation subfolder is created. Plots, a montage, and predictions (with labels) are created and saved there:
