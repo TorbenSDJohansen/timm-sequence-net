@@ -79,6 +79,18 @@ def prepare_labels(cells: list, root_labels: str, root_images: str) -> np.ndarra
         else:
             assert isinstance(element, tuple) and len(element) == 2
 
+    # TODO Method to add .csv support (and make easy to extend further) is to
+    # first construct all os.path.join(root_labels, cell[i]) and then search
+    # for all FILES meeting criterium of starting starting with the END of
+    # cell[i] (i.e. a path split is needed). Multiple cases now: If NO files,
+    # throw error: No labels. If ONE file, use its suffix to choose a loader
+    # and a suffix. For example, np.load with .npy and pd.read_csv with .csv,
+    # could also add further. Note that loaders might need to be more complex
+    # than, e.g., pd.read_csv - need to return in format of np.load. For
+    # pd.read_csv, this would include a .values attr. selectin step.
+    # Attach a loader to each cell in labels_info, and use it to load labels
+    # in the loop.
+
     labels_info = {cell: {
         'labels': ''.join((root_labels, cell[0], '.npy')),
         'image_dir': ''.join((root_images, cell[1], '/')),
