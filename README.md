@@ -2,8 +2,8 @@
 Extension of PyTorch Image Models (https://github.com/rwightman/pytorch-image-models ).
 
 - [Introduction](#introduction)
+- [Clone Repository and Prepare Environment](#clone-repository-and-prepare-environment)
 - [TODO](#todo)
-- [Installation](#installation)
 - [Train, Validation, Inference Scripts](#train-evaluation-prediction-scripts)
 - [Licenses](#licenses)
 - [Citing](#citing)
@@ -20,6 +20,31 @@ Thanks to Ross Wightman and all the contributors of PyTorch Image Models for the
 
 PyTorch Image Models Sequence Net is at a very early stage in development and is under heavy development.
 Changes which are not backward compatible are to be expected.
+
+## Clone Repository and Prepare Environment
+To get started, first clone the repository locally:
+```
+git clone https://github.com/TorbenSDJohansen/timm-sequence-net
+```
+
+Then prepare an environment (here using conda and the name `timmsn`):
+```
+conda create -n timmsn numpy pandas pillow scikit-learn tensorboard opencv matplotlib
+conda activate timmsn
+conda install pytorch=1.9 torchvision=0.10 torchaudio cudatoolkit=10.2 -c pytorch
+pip install imutils timm
+```
+
+After making sure all dependencies are installed, use the following code to install `timmsn`.
+```
+pip install -e .
+```
+
+Note that `timmsn` is particularly useful with `bdatasets`.
+To install it, use the following code:
+```
+pip install -e .
+```
 
 ## TODO
 
@@ -40,21 +65,6 @@ Changes which are not backward compatible are to be expected.
 - [ ] (Maybe) Some of way controlling training length and potentially length of warmup by specifying number of steps. Not too difficult to do approximately, provided OK to use this only to implicitly control current epochs args. This is useful if using, e.g., fixed 10k steps TL settings.
 - [ ] Make use of the args.yaml file in experiment folder for easily resuming training, evaluating, etc.
 - [ ] Requirements file for installation.
-
-## Installation
-
-After making sure all dependencies are installed, use the following code to install `timmsn`.
-```
-$ cd location/of/timm-sequence-net
-$ pip install -e .
-```
-
-Note that `timmsn` is particularly useful with `bdatasets`.
-To install it, use the following code:
-```
-$ cd location/of/bdatasets
-$ pip install -e .
-```
 
 ## Train, Evaluation, Prediction Scripts
 This repository also includes scripts for training models, evaluating models, and using models for prediction.
