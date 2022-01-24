@@ -1,7 +1,5 @@
 # -*- coding: utf-8 -*-
 """
-Created on Wed Oct 27 09:25:09 2021
-
 @author: sa-tsdj
 
 Convenience functions to set up custom parsers, such as for `bdatasets`.
@@ -139,11 +137,10 @@ def setup_bdatasets_parser(args, purpose: str, split: str = None):
     assert dataset in bdatasets.list_datasets(), f'requested non-existent dataset "{dataset}". Available: {bdatasets.list_datasets()}'
 
     print(f'Setting up `bdataset` dataset "{dataset}". Split: "{split}".')
-    data_info = bdatasets.create_dataset(dataset, split)
+    data_info = bdatasets.create_dataset(dataset, split, args.data_dir)
 
     if args.bdatasets_formatter is not None:
         data_info['transform_label'], data_info['clean_pred'], num_classes = _setup_bdatasets_formatter(args)
-        print(f'')
     else:
         print('`--bdatasets-formatter` not specified. Using dataset default.')
         num_classes = data_info['num_classes']

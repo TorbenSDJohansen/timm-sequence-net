@@ -1,15 +1,19 @@
 # -*- coding: utf-8 -*-
 """
-Created on Sat May  9 16:49:41 2020
-
 @author: tsdj
 
 Script to contain a few simple functions to avoid code copying between scripts.
 """
 
+
 import os
 
 import numpy as np
+import pandas as pd
+
+
+ALLOWED_FILETYPES = {'.npy', '.csv'}
+
 
 def _remove_labels_with_no_image(image_dir: str, labels: np.ndarray) -> np.ndarray:
     ''' This method ensures that only files where we have the label and
@@ -31,6 +35,40 @@ def _remove_labels_with_no_image(image_dir: str, labels: np.ndarray) -> np.ndarr
     return labels_array
 
 
+def _get_labels_info(cells: list, root_labels: str, root_images: str) -> dict:
+    labels_info = {}
+
+    for cell in cells:
+        label_dir = os.path.dirname(os.path.join(root_labels, cell[0]))
+        fname_prefix = os.path.basename(cell[0])
+
+        pot_files = [x for x in os.listdir(label_dir) if x.startswith(fname_prefix)]
+        pot_files = [x for x in pot_files if x[len(fname_prefix):] in ALLOWED_FILETYPES]
+
+        # TODO select appropriate pot_files. What to do if there are collisions?
+            # 1) Treat all as equal and pick any at random
+            # 2) Rank types and select based on rank
+            # 3) Throw error, stating this should never happen.
+
+        assert len(pot_files) == 1, f'Multiple potential label files {pot_files}'
+
+        labels_info[cell] = {
+            'labels': os.path.join(label_dir, pot_files[0]),
+            'image_dir': os.path.join(root_images, cell[1] + '/'),
+            }
+
+    return labels_info
+
+
+def _load_label_file(file: str) -> np.ndarray:
+    if file[-4:] == '.npy':
+        return np.load(file, allow_pickle=True)
+    if file[-4:] == '.csv':
+        return pd.read_csv(file, keep_default_na=False).values
+
+    raise Exception('...')
+
+
 def prepare_labels(cells: list, root_labels: str, root_images: str) -> np.ndarray:
     """
     Convinience for label load. Takes a list of cells (the naming is used to
@@ -50,16 +88,16 @@ def prepare_labels(cells: list, root_labels: str, root_images: str) -> np.ndarra
     Parameters
     ----------
     cells : list
-        List of strings, each of which refers to a label file (an .npy file -
-        it MUST be an .npy file, the first column of which is the filename and
-        the second column is the label) and a folder with images.
-        The elements may alternatively be tuples of exactly 2 elements, the
-        first of which refers to the label file and the second of which refers
-        to the image directory. This is useful if the name of the label file
-        and its corrosponding image directory does not match.
-        You may mix strings and 2-tuples.
+        List of strings, each of which refers to a label file (an appropriate
+        filetype, the first column of which is the filename and the second
+        column is the label) and a folder with images. The elements may
+        alternatively be tuples of exactly 2 elements, the first of which refers
+        to the label file and the second of which refers to the image
+        directory. This is useful if the name of the label file and its
+        corrosponding image directory does not match. You may mix strings and
+        2-tuples.
     root_labels : str
-        The directory containing all the label files (.npy files).
+        The directory containing all the label files.
     root_images : str
         The directory containing all the image folders. Images can be any
         standard type (.png, .jpg, etc.).
@@ -79,26 +117,12 @@ def prepare_labels(cells: list, root_labels: str, root_images: str) -> np.ndarra
         else:
             assert isinstance(element, tuple) and len(element) == 2
 
-    # TODO Method to add .csv support (and make easy to extend further) is to
-    # first construct all os.path.join(root_labels, cell[i]) and then search
-    # for all FILES meeting criterium of starting starting with the END of
-    # cell[i] (i.e. a path split is needed). Multiple cases now: If NO files,
-    # throw error: No labels. If ONE file, use its suffix to choose a loader
-    # and a suffix. For example, np.load with .npy and pd.read_csv with .csv,
-    # could also add further. Note that loaders might need to be more complex
-    # than, e.g., pd.read_csv - need to return in format of np.load. For
-    # pd.read_csv, this would include a .values attr. selectin step.
-    # Attach a loader to each cell in labels_info, and use it to load labels
-    # in the loop.
+    labels_info = _get_labels_info(cells, root_labels, root_images)
 
-    labels_info = {cell: {
-        'labels': ''.join((root_labels, cell[0], '.npy')),
-        'image_dir': ''.join((root_images, cell[1], '/')),
-        } for cell in cells}
     for value in labels_info.values():
         value['array'] = _remove_labels_with_no_image(
             image_dir=value['image_dir'],
-            labels=np.load(value['labels'], allow_pickle=True),
+            labels=_load_label_file(value['labels']),
             )
         value['array'][:, 0] = [
             ''.join((value['image_dir'], f)) for f in value['array'][:, 0]
