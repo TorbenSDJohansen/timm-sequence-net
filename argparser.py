@@ -173,8 +173,8 @@ def construct_parser(): # pylint: disable=R0915
                         help='Drop block rate (default: None)')
 
     # Batch norm parameters (only works with gen_efficientnet based models currently)
-    parser.add_argument('--bn-tf', action='store_true', default=False,
-                        help='Use Tensorflow BatchNorm defaults for models that support it (default: False)')
+    # parser.add_argument('--bn-tf', action='store_true', default=False,
+    #                     help='Use Tensorflow BatchNorm defaults for models that support it (default: False)')
     parser.add_argument('--bn-momentum', type=float, default=None,
                         help='BatchNorm momentum override (if not None)')
     parser.add_argument('--bn-eps', type=float, default=None,

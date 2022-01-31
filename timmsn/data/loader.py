@@ -60,6 +60,7 @@ def _get_new_resize_method(
 
 
 def custom_create_loader(
+        args,
         dataset,
         input_size,
         batch_size,
@@ -155,7 +156,8 @@ def custom_create_loader(
     pstr = 'Using custom resize method instead of RandomResizedCropAndInterpolation '
     pstr += f'as first transform with settings "{resize_method}". '
     pstr += 'This implies arguments ratio and scale are not used.'
-    print(pstr)
+    if args.local_rank == 0:
+        print(pstr)
 
     nb_drop = 1 if is_training and not no_aug else 2
     del dataset.transform.transforms[:nb_drop]

@@ -23,7 +23,8 @@ def _setup_bdatasets_formatter(args):
     kwargs = {}
 
     if args.bdatasets_formatter_kwargs is not None:
-        print(f'Formatter kwargs provided: {args.bdatasets_formatter_kwargs}.')
+        if args.local_rank == 0:
+            print(f'Formatter kwargs provided: {args.bdatasets_formatter_kwargs}.')
 
         for kwarg in args.bdatasets_formatter_kwargs.split(':'):
             key, val = ''.join([x for x in kwarg if x != ' ']).lower().split('=')
@@ -31,7 +32,8 @@ def _setup_bdatasets_formatter(args):
             assert key not in kwargs.keys()
             kwargs[key] = val
 
-        print(f'Formatted formatter kwargs: {kwargs}.')
+        if args.local_rank == 0:
+            print(f'Formatted formatter kwargs: {kwargs}.')
 
     formatter = bdatasets.formatters.create_formatter(
         args.bdatasets_formatter, **kwargs,
@@ -49,16 +51,20 @@ def _setup_bdatasets_train_eval_parsers(args, data_info: dict, dataset: str):
 
     bdataset_evalset = args.bdatasets_evalset
     if bdataset_evalset == 'test':
-        print('Using test set for evaluation during training.')
+        if args.local_rank == 0:
+            print('Using test set for evaluation during training.')
         parser_train = ParserSequenceNetv2.constructor(
+            args=args,
             labels_raw=labels_raw_train,
             transform_to_label=data_info['transform_label'],
             )
         data_info_test = bdatasets.create_dataset(dataset, 'test')
-        parser_eval = _setup_bdatasets_test_parser(data_info_test)
+        parser_eval = _setup_bdatasets_test_parser(args, data_info_test)
     elif bdataset_evalset.startswith('train-split-'):
-        print('Using a training split for evaluation during training.')
+        if args.local_rank == 0:
+            print('Using a training split for evaluation during training.')
         parser_train, parser_eval = ParserSequenceNetv2.constructor(
+            args=args,
             labels_raw=labels_raw_train,
             transform_to_label=data_info['transform_label'],
             split=float(bdataset_evalset[12:]),
@@ -69,7 +75,7 @@ def _setup_bdatasets_train_eval_parsers(args, data_info: dict, dataset: str):
     return parser_train, parser_eval
 
 
-def _setup_bdatasets_test_parser(data_info: dict):
+def _setup_bdatasets_test_parser(args, data_info: dict):
     labels_raw_test = prepare_labels(
         cells=data_info['cells'],
         root_labels=data_info['root_labels'],
@@ -77,6 +83,7 @@ def _setup_bdatasets_test_parser(data_info: dict):
         )
 
     parser_test = ParserSequenceNetv2.constructor(
+        args=args,
         labels_raw=labels_raw_test,
         transform_to_label=data_info['transform_label'],
         )
@@ -136,18 +143,21 @@ def setup_bdatasets_parser(args, purpose: str, split: str = None):
     assert not (purpose != 'predict' and split == 'predict'), f'cannot use predict dataset without labels to {purpose}'
     assert dataset in bdatasets.list_datasets(), f'requested non-existent dataset "{dataset}". Available: {bdatasets.list_datasets()}'
 
-    print(f'Setting up `bdataset` dataset "{dataset}". Split: "{split}".')
+    if args.local_rank == 0:
+        print(f'Setting up `bdataset` dataset "{dataset}". Split: "{split}".')
     data_info = bdatasets.create_dataset(dataset, split, args.data_dir)
 
     if args.bdatasets_formatter is not None:
         data_info['transform_label'], data_info['clean_pred'], num_classes = _setup_bdatasets_formatter(args)
     else:
-        print('`--bdatasets-formatter` not specified. Using dataset default.')
+        if args.local_rank == 0:
+            print('`--bdatasets-formatter` not specified. Using dataset default.')
         num_classes = data_info['num_classes']
 
     if args.num_classes is None:
         args.num_classes = num_classes
-        print(f'`--num-classes` not specified. Using formatter or dataset default: {num_classes}')
+        if args.local_rank == 0:
+            print(f'`--num-classes` not specified. Using formatter or dataset default: {num_classes}')
 
     if purpose == 'train':
         return (*_setup_bdatasets_train_eval_parsers(args, data_info, dataset), data_info['clean_pred'])

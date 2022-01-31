@@ -138,7 +138,8 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     if args.distributed:
         args.device = 'cuda:%d' % args.local_rank
         torch.cuda.set_device(args.local_rank)
-        torch.distributed.init_process_group(backend='nccl', init_method='env://')
+        # torch.distributed.init_process_group(backend='nccl', init_method='env://')
+        torch.distributed.init_process_group(backend='gloo', init_method='env://')
         args.world_size = torch.distributed.get_world_size()
         args.rank = torch.distributed.get_rank()
         _logger.info('Training in distributed mode with multiple processes, 1 GPU per process. Process %d, total %d.' # pylint: disable=W1201
@@ -166,6 +167,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     random_seed(args.seed, args.rank)
 
     model = custom_create_model(
+        args,
         args.model,
         pretrained=args.pretrained,
         num_classes=args.num_classes,
@@ -174,7 +176,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         drop_path_rate=args.drop_path,
         drop_block_rate=args.drop_block,
         global_pool=args.gp,
-        bn_tf=args.bn_tf,
+        # bn_tf=args.bn_tf,
         bn_momentum=args.bn_momentum,
         bn_eps=args.bn_eps,
         scriptable=args.torchscript,
@@ -322,6 +324,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     if args.no_aug or not train_interpolation:
         train_interpolation = data_config['interpolation']
     loader_train = custom_create_loader(
+        args,
         dataset_train,
         input_size=data_config['input_size'],
         batch_size=args.batch_size,
@@ -351,6 +354,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     )
 
     loader_eval = custom_create_loader(
+        args,
         dataset_eval,
         input_size=data_config['input_size'],
         batch_size=args.validation_batch_size_multiplier * args.batch_size,

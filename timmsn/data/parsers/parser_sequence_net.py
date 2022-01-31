@@ -124,6 +124,7 @@ class ParserSequenceNetv2(Parser):
     @classmethod
     def constructor(
             cls,
+            args,
             labels_raw: np.ndarray,
             transform_to_label: types.FunctionType,
             split: int or float = 0.,
@@ -132,7 +133,8 @@ class ParserSequenceNetv2(Parser):
             raise ValueError('Using entire sample for second split is not allowed.')
 
         labels, nb_dropped = cls._instantiate_labels(labels_raw, transform_to_label)
-        print(f'Dropped {nb_dropped} observations due to bad labels.')
+        if args.local_rank == 0:
+            print(f'Dropped {nb_dropped} observations due to bad labels.')
 
         if split == 0:
             return cls(labels, nb_dropped)

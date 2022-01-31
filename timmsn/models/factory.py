@@ -87,6 +87,7 @@ class SequenceNet(nn.Module):
 
 
 def custom_create_model(
+        args,
         model_name,
         classifier: str = 'multi-branch',
         pretrained=False,
@@ -112,7 +113,8 @@ def custom_create_model(
         )
 
     if isinstance(num_classes, list):
-        print(f'Setting up custom SequenceNet model with sequence {num_classes}!')
+        if args.local_rank == 0:
+            print(f'Setting up custom SequenceNet model with sequence {num_classes}!')
         model, out_nodes = _extract_timm_feature_extractor(model)
         model = SequenceNet(model, classifier, out_nodes, num_classes)
 
