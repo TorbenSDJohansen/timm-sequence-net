@@ -10,7 +10,7 @@ Finally uses dataset defaults formatter and number of classes if not provided.
 """
 
 
-from timmsn.data.parsers import ParserSequenceNetv2, ParserSequenceNetPredict
+from timmsn.data.parsers import ParserSequenceNet, ParserSequenceNetPredict
 from timmsn.utils import prepare_labels, prepare_fnames
 
 try:
@@ -53,7 +53,7 @@ def _setup_bdatasets_train_eval_parsers(args, data_info: dict, dataset: str):
     if bdataset_evalset == 'test':
         if args.local_rank == 0:
             print('Using test set for evaluation during training.')
-        parser_train = ParserSequenceNetv2.constructor(
+        parser_train = ParserSequenceNet.constructor(
             args=args,
             labels_raw=labels_raw_train,
             transform_to_label=data_info['transform_label'],
@@ -63,7 +63,7 @@ def _setup_bdatasets_train_eval_parsers(args, data_info: dict, dataset: str):
     elif bdataset_evalset.startswith('train-split-'):
         if args.local_rank == 0:
             print('Using a training split for evaluation during training.')
-        parser_train, parser_eval = ParserSequenceNetv2.constructor(
+        parser_train, parser_eval = ParserSequenceNet.constructor(
             args=args,
             labels_raw=labels_raw_train,
             transform_to_label=data_info['transform_label'],
@@ -82,7 +82,7 @@ def _setup_bdatasets_test_parser(args, data_info: dict):
         root_images=data_info['root_images'],
         )
 
-    parser_test = ParserSequenceNetv2.constructor(
+    parser_test = ParserSequenceNet.constructor(
         args=args,
         labels_raw=labels_raw_test,
         transform_to_label=data_info['transform_label'],
@@ -129,7 +129,7 @@ def setup_bdatasets_parser(args, purpose: str, split: str = None):
 
     Returns
     -------
-    parser(s) : Instance of ParserSequenceNetv2 (possible two instances)
+    parser(s) : Instance of ParserSequenceNet (possible two instances)
         The parser(s) for creating the dataset loader(s).
     clean_pred : FunctionType
         Function to map formatted labels back to original format.

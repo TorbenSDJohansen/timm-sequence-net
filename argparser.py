@@ -81,7 +81,6 @@ def construct_parser(): # pylint: disable=R0915
     parser.add_argument('--clip-mode', type=str, default='norm',
                         help='Gradient clipping mode. One of ("norm", "value", "agc")')
 
-
     # Learning rate schedule parameters
     parser.add_argument('--sched', default='step', type=str, metavar='SCHEDULER',
                         help='LR scheduler (default: "step"')
