@@ -171,7 +171,7 @@ def prepare_fnames(cells: list, root_images: str, filetypes: str or tuple = None
         else:
             assert isinstance(element, str)
 
-    image_dirs = {c: ''.join((root_images, c, '/')) for c in cells}
+    image_dirs = {c: ''.join((root_images, '/', c, '/')) for c in cells}
     image_files = {c: os.listdir(imdir) for c, imdir in image_dirs.items()}
 
     if filetypes is not None:
