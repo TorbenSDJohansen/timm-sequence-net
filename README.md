@@ -49,6 +49,7 @@ pip install -e .
 ## TODO
 
 - [x] Prediction/Inference: Need to grab part of the PredictDataset code.
+- [ ] Integrate formatters in timmsn.data.formatters
 - [ ] Models: Proper integration is not trivial, as just changing the last layer to, e.g., SequenceEstimator is likely not optimal for all models: Probably not good for ViTs, that might require class token for each sequence element.
 - [ ] Augmentation: Several data augmentation techniques/regularizations need to be changed, such as MixUp. These can potentially be changed, i.e. MixUp seperately for each element of sequence.
 - [ ] Structuring: Consider moving a lot of argparse, setup, etc. code to somewhere - maybe even in `timmsn`. This also leaves train, test, etc. script more similar to PyTorch Image Models.
