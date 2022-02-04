@@ -255,9 +255,9 @@ def construct_parser(): # pylint: disable=R0915
                         help='Real labels JSON file for imagenet evaluation')
 
     # Extensions
-    parser.add_argument('--sequence-model', action='store_true', default=False,
+    parser.add_argument('--sequence-model', action='store_true', default=True, # TODO Instead of arg, consider make case always
                         help='Use sequence model, loss, accuracy, etc. Use with sequence data.')
-    parser.add_argument('--resize-method', default=None, type=str,
+    parser.add_argument('--resize-method', default='resize', type=str,
                         help='Replace initial transform(s) with other resize method.')
     parser.add_argument('--return-individual-probs', action='store_true', default=False,
                         help='Return prob. of each element in sequence when predicting.')
@@ -269,12 +269,13 @@ def construct_parser(): # pylint: disable=R0915
     # be the last.pth.tar. This is mostly similar to --config. Useful to test,
     # predict. Maybe also for training, where in this cast last.pth.tar will be
     # used as --resume.
+    parser.add_argument('--evalset', default='test', type=str, # TODO remove and use --val-split instead? Needs to be ok w/ "train-split-0.05"-style
+                        help='How to construct evaluation data when training, e.g., "test" or "train-split-0.05" for 5% of training data.')
+    parser.add_argument('--data-split', default=None, type=str, choices=['train', 'test', 'predict'],
+                        help='Explicitly choose train/test/predict dataset. Default to appropriate (train to train, etc.)')
+    # TODO subset of "cells" selection in some fashion. Perhaps even *-notation etc., to use, e.g., date*
 
     # bdatasets extensions
-    parser.add_argument('--bdatasets-evalset', default='test', type=str,
-                        help='How to construct evaluation data when training and using bdatasets.')
-    parser.add_argument('--bdatasets-split', default=None, type=str, choices=['train', 'test', 'predict'],
-                        help='Explicitly choose train/test/predict dataset. Default to appropriate (train to train, etc.)')
     parser.add_argument('--bdatasets-formatter', default=None, type=str,
                         help='Choose a formatter from bdatasets. Dataset default otherwise used if using a bdatasets dataset.')
     parser.add_argument('--bdatasets-formatter-kwargs', default=None, type=str,
