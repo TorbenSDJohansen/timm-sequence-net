@@ -51,7 +51,6 @@ from timmsn.models import custom_create_model
 from timmsn.data import custom_create_loader
 
 # other imports
-# from argparser import construct_parser
 from setup_custom_parsers import setup_bdatasets_parser
 from train import _parse_args
 
