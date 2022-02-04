@@ -60,7 +60,7 @@ from timmsn.data import custom_create_loader
 
 # other imports
 from argparser import construct_parser
-from setup_custom_parsers import setup_bdatasets_parser
+from setup_custom_parsers import setup_bdatasets_parser, setup_sqnet_parser
 
 try:
     from apex import amp
@@ -112,7 +112,12 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     if args.dataset.startswith('bdatasets.'):
         assert args.sequence_model, 'bdatasets are for sequences'
         parser_train, parser_eval, clean_pred = setup_bdatasets_parser(
-            args=args, purpose='train', split=args.bdatasets_split or 'train',
+            args=args, purpose='train', split=args.data_split or 'train',
+            )
+    elif args.dataset == 'sqnet-from-dir': # FIXME better name? Maybe go here if args.bdatasets_formatter is not None, potentially using args.dataset to select a folder withing args.data_dir?
+        assert args.sequence_model
+        parser_train, parser_eval, clean_pred = setup_sqnet_parser(
+            args=args, purpose='train', split=args.data_split or 'train',
             )
 
     if args.sequence_model:
@@ -176,7 +181,6 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         drop_path_rate=args.drop_path,
         drop_block_rate=args.drop_block,
         global_pool=args.gp,
-        # bn_tf=args.bn_tf,
         bn_momentum=args.bn_momentum,
         bn_eps=args.bn_eps,
         scriptable=args.torchscript,
@@ -422,6 +426,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
             f.write(args_text)
 
     if args.initial_log:
+        assert clean_pred is not None
         initial_log(args, output_dir, loader_train, loader_eval, clean_pred)
 
     try:
