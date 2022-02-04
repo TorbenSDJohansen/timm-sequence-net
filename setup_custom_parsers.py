@@ -162,7 +162,7 @@ def setup_bdatasets_parser(args, purpose: str, split: str = None):
     if purpose == 'train':
         return (*_setup_bdatasets_train_eval_parsers(args, data_info, dataset), data_info['clean_pred'])
     if purpose == 'test':
-        return _setup_bdatasets_test_parser(data_info), data_info['clean_pred']
+        return _setup_bdatasets_test_parser(args, data_info), data_info['clean_pred']
     if purpose == 'predict':
         return _setup_bdatasets_predict_parser(data_info), data_info['clean_pred']
 

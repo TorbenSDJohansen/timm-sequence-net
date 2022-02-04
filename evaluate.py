@@ -113,6 +113,7 @@ def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R09
 
     # create model
     model = custom_create_model(
+        args,
         args.model,
         pretrained=args.pretrained,
         num_classes=args.num_classes,
@@ -177,6 +178,7 @@ def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R09
 
     crop_pct = 1.0 if test_time_pool else data_config['crop_pct']
     loader = custom_create_loader(
+        args,
         dataset,
         input_size=data_config['input_size'],
         batch_size=args.batch_size,

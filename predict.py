@@ -59,6 +59,7 @@ def main():
 
     # create model
     model = custom_create_model(
+        args,
         args.model,
         num_classes=args.num_classes,
         in_chans=3,
@@ -82,6 +83,7 @@ def main():
         load_bytes=args.tf_preprocessing, class_map=args.class_map)
 
     loader = custom_create_loader(
+        args,
         dataset,
         input_size=config['input_size'],
         batch_size=args.batch_size,
