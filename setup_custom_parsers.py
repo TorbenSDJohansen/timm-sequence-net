@@ -58,7 +58,7 @@ def _setup_bdatasets_train_eval_parsers(args, data_info: dict, dataset: str):
             labels_raw=labels_raw_train,
             transform_to_label=data_info['transform_label'],
             )
-        data_info_test = bdatasets.create_dataset(dataset, 'test')
+        data_info_test = bdatasets.create_dataset(dataset, 'test', args.data_dir)
         parser_eval = _setup_bdatasets_test_parser(args, data_info_test)
     elif bdataset_evalset.startswith('train-split-'):
         if args.local_rank == 0:
