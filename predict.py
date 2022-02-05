@@ -29,7 +29,7 @@ from timmsn.models import custom_create_model
 from timmsn.data import custom_create_loader
 
 # other imports
-from setup_custom_parsers import setup_bdatasets_parser
+from setup_custom_parsers import setup_bdatasets_parser, setup_sqnet_parser
 from train import _parse_args
 
 torch.backends.cudnn.benchmark = True
@@ -44,11 +44,16 @@ def main():
     if args.checkpoint == '':
         print('WARNING: Predicting without any checkpoint to load model from.')
 
-    parser_predict = None
+    parser_predict = clean_pred = None
     if args.dataset.startswith('bdatasets.'):
         assert args.sequence_model, 'bdatasets are for sequences'
         parser_predict, clean_pred = setup_bdatasets_parser(
             args=args, purpose='predict', split=args.bdatasets_split or 'predict',
+            )
+    elif args.dataset == 'sqnet-from-dir': # FIXME better name? Maybe go here if args.bdatasets_formatter is not None, potentially using args.dataset to select a folder withing args.data_dir?
+        assert args.sequence_model
+        parser_eval, clean_pred = setup_sqnet_parser(
+            args=args, purpose='predict', split=args.data_split or 'predict',
             )
 
     if args.sequence_model:

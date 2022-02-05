@@ -51,7 +51,7 @@ from timmsn.models import custom_create_model
 from timmsn.data import custom_create_loader
 
 # other imports
-from setup_custom_parsers import setup_bdatasets_parser
+from setup_custom_parsers import setup_bdatasets_parser, setup_sqnet_parser
 from train import _parse_args
 
 has_apex = False # pylint: disable=C0103
@@ -77,11 +77,16 @@ def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R09
     if args.checkpoint == '':
         print('WARNING: Evaluating without any checkpoint to load model from.')
 
-    parser_eval = None
+    parser_eval = clean_pred = None
     if args.dataset.startswith('bdatasets.'):
         assert args.sequence_model, 'bdatasets are for sequences'
         parser_eval, clean_pred = setup_bdatasets_parser(
             args=args, purpose='test', split=args.bdatasets_split or 'test',
+            )
+    elif args.dataset == 'sqnet-from-dir': # FIXME better name? Maybe go here if args.bdatasets_formatter is not None, potentially using args.dataset to select a folder withing args.data_dir?
+        assert args.sequence_model
+        parser_eval, clean_pred = setup_sqnet_parser(
+            args=args, purpose='test', split=args.data_split or 'test',
             )
 
     if args.sequence_model:
