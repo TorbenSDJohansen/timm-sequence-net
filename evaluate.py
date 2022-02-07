@@ -9,7 +9,6 @@ import time
 import logging
 from collections import OrderedDict
 from contextlib import suppress
-import datetime
 
 import cv2
 
@@ -71,6 +70,10 @@ _logger = logging.getLogger('validate') # pylint: disable=C0103
 
 def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R0914, R0912, R0915
     args.pretrained = args.pretrained or not args.checkpoint
+
+    output_dir = args.output
+    assert not os.path.isdir(output_dir), f'cannot write to already existing dir {output_dir}'
+    os.makedirs(output_dir) # TODO move to right before write, then crash earlier does not leave empty folder. w/ exist_ok=False explicitly stated
 
     if args.checkpoint == '':
         print('WARNING: Evaluating without any checkpoint to load model from.')
@@ -203,13 +206,6 @@ def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R09
     top5 = AverageMeter()
 
     model.eval()
-
-    output_dir = os.path.join(
-        args.output, args.experiment,
-        ''.join(('eval-', datetime.datetime.now().strftime('%Y-%m-%d-%H-%M-%S'))),
-        )
-    assert not os.path.isdir(output_dir)
-    os.makedirs(output_dir)
 
     # TODO predict_sequence is outdated, not using things such as AMP.
     # Nice to have, as similar in structure to old way, but outdated.
