@@ -16,7 +16,7 @@ def create_formatter(
     if is_formatter(formatter_name):
         create_fn = formatter_entrypoint(formatter_name)
     else:
-        raise RuntimeError('Unknown dataset (%s)' % formatter_name)
+        raise RuntimeError('Unknown formatter (%s)' % formatter_name)
 
     formatter = create_fn(**kwargs)
 
