@@ -44,12 +44,6 @@ def _get_labels_info(cells: list, root_labels: str, root_images: str) -> dict:
 
         pot_files = [x for x in os.listdir(label_dir) if x.startswith(fname_prefix)]
         pot_files = [x for x in pot_files if x[len(fname_prefix):] in ALLOWED_FILETYPES]
-
-        # TODO select appropriate pot_files. What to do if there are collisions?
-            # 1) Treat all as equal and pick any at random
-            # 2) Rank types and select based on rank
-            # 3) Throw error, stating this should never happen.
-
         assert len(pot_files) == 1, f'Multiple potential label files {pot_files}'
 
         labels_info[cell] = {
