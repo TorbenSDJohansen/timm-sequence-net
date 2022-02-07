@@ -198,7 +198,7 @@ def setup_bdatasets_parser(args, purpose: str, split: str = None):
     raise Exception
 
 
-def _locate_data(data_dir: str, split: str, dataset: str) -> dict:
+def _locate_data(data_dir: str, split: str, dataset: str) -> dict: # TODO add at least handling of the nested folder structure + handling where image folders also in train/test split. Also, try to make easy to extend.
     if isinstance(dataset, str):
         assert dataset != ''
         dataset = [dataset]
