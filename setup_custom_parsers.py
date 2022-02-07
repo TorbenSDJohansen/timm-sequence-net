@@ -263,7 +263,7 @@ def setup_sqnet_parser(args, purpose: str, split: str = None):
     assert args.formatter is not None, 'must specify which formatter to use'
 
     if args.local_rank == 0:
-        print(f'Setting up `SeqNet-style` dataset(s) {args.dataset} from "{args.data_dir}". Split: "{split}".')
+        print(f'Setting up `SeqNet-style` dataset(s) "{args.dataset}" from "{args.data_dir}". Split: "{split}".')
 
     data_info = {}
 

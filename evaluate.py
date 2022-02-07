@@ -75,13 +75,16 @@ def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R09
     if args.checkpoint == '':
         print('WARNING: Evaluating without any checkpoint to load model from.')
 
+    if len(args.dataset) == 1:
+        args.dataset = args.dataset[0]
+
     parser_eval = clean_pred = None
-    if args.dataset.startswith('bdatasets.'):
+    if isinstance(args.dataset, str) and args.dataset.startswith('bdatasets.'):
         assert args.sequence_model, 'bdatasets are for sequences'
         parser_eval, clean_pred = setup_bdatasets_parser(
             args=args, purpose='test', split=args.bdatasets_split or 'test',
             )
-    elif args.dataset == 'sqnet-from-dir': # FIXME better name? Maybe go here if args.bdatasets_formatter is not None, potentially using args.dataset to select a folder withing args.data_dir?
+    elif args.formatter is not None:
         assert args.sequence_model
         parser_eval, clean_pred = setup_sqnet_parser(
             args=args, purpose='test', split=args.data_split or 'test',

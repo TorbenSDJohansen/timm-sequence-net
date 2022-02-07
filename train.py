@@ -112,7 +112,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         args.dataset = args.dataset[0]
 
     parser_train = parser_eval = clean_pred = None
-    if args.dataset.startswith('bdatasets.'):
+    if isinstance(args.dataset, str) and args.dataset.startswith('bdatasets.'):
         assert args.sequence_model, 'bdatasets are for sequences'
         parser_train, parser_eval, clean_pred = setup_bdatasets_parser(
             args=args, purpose='train', split=args.data_split or 'train',
@@ -146,7 +146,6 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     if args.distributed:
         args.device = 'cuda:%d' % args.local_rank
         torch.cuda.set_device(args.local_rank)
-        # torch.distributed.init_process_group(backend='nccl', init_method='env://')
         torch.distributed.init_process_group(backend='gloo', init_method='env://')
         args.world_size = torch.distributed.get_world_size()
         args.rank = torch.distributed.get_rank()

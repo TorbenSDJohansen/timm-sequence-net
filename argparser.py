@@ -26,7 +26,7 @@ def construct_parser(): # pylint: disable=R0915
     parser.add_argument('--data_dir', '-datadir', metavar='DIR',
                         default='W:/BDADSharedData/tsdj-transfer/ImageNet',
                         help='path to dataset')
-    parser.add_argument('--dataset', '-d', metavar='NAME', default='',
+    parser.add_argument('--dataset', '-d', metavar='NAME', default='', nargs='+',
                         help='dataset type (default: ImageFolder/ImageTar if empty)')
     parser.add_argument('--train-split', metavar='NAME', default='train',
                         help='dataset train split (default: train)')
