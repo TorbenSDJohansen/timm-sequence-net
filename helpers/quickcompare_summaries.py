@@ -62,8 +62,8 @@ def plot(
         root,
         metrics=None,
         exclude=None,
-        skip_first=0,
-        smoothing: int or float = None,
+        skip_first: int or None = 10,
+        smoothing: float or int or None = 0.6,
         include=None,
         ):
     if metrics is None:
