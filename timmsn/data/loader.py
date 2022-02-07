@@ -12,8 +12,9 @@ from timm.data.transforms_factory import create_transform
 from timm.data.constants import IMAGENET_DEFAULT_MEAN, IMAGENET_DEFAULT_STD
 from timm.data.distributed_sampler import OrderedDistributedSampler
 from timm.data.loader import (
-    fast_collate, PrefetchLoader, MultiEpochsDataLoader, create_loader,
+    fast_collate, PrefetchLoader, MultiEpochsDataLoader,
     )
+from timm.data.loader import create_loader as timm_create_loader
 
 from .transforms import Resize, ResizePad
 
@@ -59,7 +60,7 @@ def _get_new_resize_method(
     raise Exception
 
 
-def custom_create_loader(
+def create_loader(
         args,
         dataset,
         input_size,
@@ -93,7 +94,7 @@ def custom_create_loader(
         persistent_workers=True,
 ):
     if not resize_method:
-        return create_loader(
+        return timm_create_loader(
             dataset,
             input_size,
             batch_size,

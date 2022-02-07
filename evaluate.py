@@ -1,7 +1,5 @@
 # -*- coding: utf-8 -*-
 """
-Created on Sun Sep 26 13:41:35 2021
-
 @author: sa-tsdj
 """
 
@@ -47,8 +45,8 @@ from timmsn.utils import (
     multiple_certainty_acc_plot,
     MontageMaker,
     )
-from timmsn.models import custom_create_model
-from timmsn.data import custom_create_loader
+from timmsn.models import create_model
+from timmsn.data import create_loader
 
 # other imports
 from setup_custom_parsers import setup_bdatasets_parser, setup_sqnet_parser
@@ -117,7 +115,7 @@ def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R09
         set_jit_legacy()
 
     # create model
-    model = custom_create_model(
+    model = create_model(
         args,
         args.model,
         pretrained=args.pretrained,
@@ -182,7 +180,7 @@ def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R09
         real_labels = None
 
     crop_pct = 1.0 if test_time_pool else data_config['crop_pct']
-    loader = custom_create_loader(
+    loader = create_loader(
         args,
         dataset,
         input_size=data_config['input_size'],

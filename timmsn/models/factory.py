@@ -10,7 +10,9 @@ import torch
 
 from torch import nn
 
-from timm.models import load_checkpoint, create_model
+from timm.models import load_checkpoint
+
+from timm.models import create_model as timm_create_model
 
 from .layers import SequenceEstimator
 
@@ -86,7 +88,7 @@ class SequenceNet(nn.Module):
         return x
 
 
-def custom_create_model(
+def create_model(
         args,
         model_name,
         classifier: str = 'multi-branch',
@@ -102,7 +104,7 @@ def custom_create_model(
     if isinstance(num_classes, list):
         kwargs['num_classes'] = None
 
-    model = create_model(
+    model = timm_create_model(
         model_name,
         pretrained=pretrained,
         checkpoint_path='', # Force not loading checkpoint before rebuilt

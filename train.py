@@ -55,8 +55,8 @@ from timmsn.loss import (
     SequenceCrossEntropy, LabelSmoothingSequenceCrossEntropy,
     )
 from timmsn.utils import sequence_accuracy, initial_log
-from timmsn.models import custom_create_model
-from timmsn.data import custom_create_loader
+from timmsn.models import create_model
+from timmsn.data import create_loader
 
 # other imports
 from argparser import construct_parser
@@ -108,13 +108,16 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     setup_default_logging()
     args, args_text = _parse_args()
 
+    if len(args.dataset) == 1:
+        args.dataset = args.dataset[0]
+
     parser_train = parser_eval = clean_pred = None
     if args.dataset.startswith('bdatasets.'):
         assert args.sequence_model, 'bdatasets are for sequences'
         parser_train, parser_eval, clean_pred = setup_bdatasets_parser(
             args=args, purpose='train', split=args.data_split or 'train',
             )
-    elif args.dataset == 'sqnet-from-dir': # FIXME better name? Maybe go here if args.bdatasets_formatter is not None, potentially using args.dataset to select a folder withing args.data_dir?
+    elif args.formatter is not None:
         assert args.sequence_model
         parser_train, parser_eval, clean_pred = setup_sqnet_parser(
             args=args, purpose='train', split=args.data_split or 'train',
@@ -171,7 +174,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
     random_seed(args.seed, args.rank)
 
-    model = custom_create_model(
+    model = create_model(
         args,
         args.model,
         pretrained=args.pretrained,
@@ -327,7 +330,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     train_interpolation = args.train_interpolation
     if args.no_aug or not train_interpolation:
         train_interpolation = data_config['interpolation']
-    loader_train = custom_create_loader(
+    loader_train = create_loader(
         args,
         dataset_train,
         input_size=data_config['input_size'],
@@ -357,7 +360,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         use_multi_epochs_loader=args.use_multi_epochs_loader
     )
 
-    loader_eval = custom_create_loader(
+    loader_eval = create_loader(
         args,
         dataset_eval,
         input_size=data_config['input_size'],

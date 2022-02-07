@@ -6,4 +6,4 @@ Created on Thu Sep  2 16:05:41 2021
 """
 
 
-from .factory import custom_create_model
+from .factory import create_model

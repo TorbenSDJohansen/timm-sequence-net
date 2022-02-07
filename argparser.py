@@ -1,7 +1,5 @@
 # -*- coding: utf-8 -*-
 """
-Created on Sun Sep 26 10:16:18 2021
-
 @author: sa-tsdj
 """
 
@@ -25,7 +23,7 @@ def construct_parser(): # pylint: disable=R0915
     parser = argparse.ArgumentParser(description='PyTorch ImageNet Training') # pylint: disable=C0103
 
     # Dataset / Model parameters
-    parser.add_argument('--data_dir', metavar='DIR',
+    parser.add_argument('--data_dir', '-datadir', metavar='DIR',
                         default='W:/BDADSharedData/tsdj-transfer/ImageNet',
                         help='path to dataset')
     parser.add_argument('--dataset', '-d', metavar='NAME', default='',
@@ -172,8 +170,6 @@ def construct_parser(): # pylint: disable=R0915
                         help='Drop block rate (default: None)')
 
     # Batch norm parameters (only works with gen_efficientnet based models currently)
-    # parser.add_argument('--bn-tf', action='store_true', default=False,
-    #                     help='Use Tensorflow BatchNorm defaults for models that support it (default: False)')
     parser.add_argument('--bn-momentum', type=float, default=None,
                         help='BatchNorm momentum override (if not None)')
     parser.add_argument('--bn-eps', type=float, default=None,
@@ -274,11 +270,9 @@ def construct_parser(): # pylint: disable=R0915
     parser.add_argument('--data-split', default=None, type=str, choices=['train', 'test', 'predict'],
                         help='Explicitly choose train/test/predict dataset. Default to appropriate (train to train, etc.)')
     # TODO subset of "cells" selection in some fashion. Perhaps even *-notation etc., to use, e.g., date*
-
-    # bdatasets extensions
-    parser.add_argument('--bdatasets-formatter', default=None, type=str,
-                        help='Choose a formatter from bdatasets. Dataset default otherwise used if using a bdatasets dataset.')
-    parser.add_argument('--bdatasets-formatter-kwargs', default=None, type=str,
+    parser.add_argument('--formatter', default=None, type=str,
+                        help='Choose a formatter. Dataset default otherwise used if using a bdatasets dataset.')
+    parser.add_argument('--formatter-kwargs', default=None, type=str,
                         help=(
                             'Provide **kwargs for formatter construction, which is needed in some cases. ',
                             'This should be provided in the form "kwarg1=XX:kwarg2=YY", i.e. : seperated.'

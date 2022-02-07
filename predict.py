@@ -1,7 +1,5 @@
 # -*- coding: utf-8 -*-
 """
-Created on Fri Oct 29 10:20:45 2021
-
 @author: sa-tsdj
 """
 
@@ -25,8 +23,8 @@ from timmsn.utils import (
     predict_sequence,
     MontageMaker,
     )
-from timmsn.models import custom_create_model
-from timmsn.data import custom_create_loader
+from timmsn.models import create_model
+from timmsn.data import create_loader
 
 # other imports
 from setup_custom_parsers import setup_bdatasets_parser, setup_sqnet_parser
@@ -63,7 +61,7 @@ def main():
         args.num_classes = None if args.num_classes is None else args.num_classes[0]
 
     # create model
-    model = custom_create_model(
+    model = create_model(
         args,
         args.model,
         num_classes=args.num_classes,
@@ -87,7 +85,7 @@ def main():
         root=args.data_dir, name=parser_predict or args.dataset, split=args.val_split,
         load_bytes=args.tf_preprocessing, class_map=args.class_map)
 
-    loader = custom_create_loader(
+    loader = create_loader(
         args,
         dataset,
         input_size=config['input_size'],

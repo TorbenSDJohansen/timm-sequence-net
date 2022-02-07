@@ -1,0 +1,48 @@
+# -*- coding: utf-8 -*-
+"""
+Created on Thu Sep 23 15:33:19 2021
+
+@author: sa-tsdj
+"""
+
+import types
+
+
+__all__ = [
+    'list_formatters',
+    'is_formatter',
+    'formatter_entrypoint',
+    ]
+
+_FORMATTER_ENTRYPOINTS = {}  # mapping of formatter names to entrypoint fns
+
+def register_formatter(func: types.FunctionType):
+    ''' Use @ decorator to add a formatter.
+    '''
+    # add formatter to __all__ in module
+    formatter_name = func.__name__
+
+    # add entries to registry dict
+    _FORMATTER_ENTRYPOINTS[formatter_name] = func
+
+    return func
+
+
+def list_formatters() -> list:
+    ''' List all formatters.
+    '''
+    all_formatters = _FORMATTER_ENTRYPOINTS.keys()
+
+    return list(sorted(all_formatters))
+
+
+def is_formatter(formatter_name: str) -> bool:
+    """ Check if a formatter name exists.
+    """
+    return formatter_name in _FORMATTER_ENTRYPOINTS
+
+
+def formatter_entrypoint(formatter_name: str) -> types.FunctionType:
+    """Fetch a formatter entrypoint for specified formatter name.
+    """
+    return _FORMATTER_ENTRYPOINTS[formatter_name]

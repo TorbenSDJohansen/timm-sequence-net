@@ -6,5 +6,5 @@ Created on Mon Oct 11 12:20:50 2021
 """
 
 
-from .loader import custom_create_loader
+from .loader import create_loader
 from .transforms import Resize, ResizePad
