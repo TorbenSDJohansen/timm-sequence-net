@@ -594,7 +594,10 @@ def train_one_epoch( # pylint: disable=R0913, R0914, R0912, R0915, C0116
     if hasattr(optimizer, 'sync_lookahead'):
         optimizer.sync_lookahead()
 
-    return OrderedDict([('loss', losses_m.avg)])
+    return OrderedDict([
+        ('loss', losses_m.avg),
+        ('epoch_time', batch_time_m.sum),
+        ])
 
 
 def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='', accuracy_fn=accuracy): # pylint: disable=R0913, R0914, C0116
