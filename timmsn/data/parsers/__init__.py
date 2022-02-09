@@ -1,7 +1,5 @@
 # -*- coding: utf-8 -*-
 """
-Created on Thu Sep  2 14:09:10 2021
-
 @author: sa-tsdj
 """
 
@@ -9,4 +7,5 @@ Created on Thu Sep  2 14:09:10 2021
 from .parser_sequence_net import (
     ParserSequenceNet,
     ParserSequenceNetPredict,
+    setup_sqnet_parser,
     )

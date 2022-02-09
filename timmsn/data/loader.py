@@ -1,7 +1,5 @@
 # -*- coding: utf-8 -*-
 """
-Created on Mon Oct 11 11:21:34 2021
-
 @author: sa-tsdj
 """
 
@@ -17,8 +15,6 @@ from timm.data.loader import (
 from timm.data.loader import create_loader as timm_create_loader
 
 from .transforms import Resize, ResizePad
-
-
 
 
 def _get_resize_pad(
