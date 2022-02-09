@@ -251,6 +251,15 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         if args.local_rank == 0:
             _logger.info('AMP not enabled. Training in float32.')
 
+    # TODO potentially move "setup checkpoint saver and eval metric tracking"
+    # block up here, and then use that info
+    if args.resume == '' and args.output != '' and args.experiment != '':
+        potential_resume = os.path.join(args.output, args.experiment, 'last.pth.tar')
+        if os.path.isfile(potential_resume):
+            args.resume = potential_resume
+            if args.local_rank == 0:
+                print(f'--resume not specified, but continuing from experiment where checkpoint exists. Using "{args.resume}" to resume from.')
+
     # optionally resume from a checkpoint
     resume_epoch = None
     if args.resume:
