@@ -16,15 +16,17 @@ def construct_parser(): # pylint: disable=R0915
     '''
     # The first arg parser parses out only the --config argument, this argument is used to
     # load a yaml file containing key-values that override the defaults for the main parser below
-    config_parser = parser = argparse.ArgumentParser(description='Training Config', add_help=False) # pylint: disable=C0103
+    config_parser = parser = argparse.ArgumentParser(
+        description='Training Config', add_help=False) # pylint: disable=C0103
     parser.add_argument('-c', '--config', default='', type=str, metavar='FILE',
                         help='YAML config file specifying default arguments')
 
-    parser = argparse.ArgumentParser(description='PyTorch ImageNet Training') # pylint: disable=C0103
+    parser = argparse.ArgumentParser(
+        description='PyTorch ImageNet Training') # pylint: disable=C0103
 
     # Dataset / Model parameters
     parser.add_argument('--data_dir', '-datadir', metavar='DIR',
-                        default='W:/BDADSharedData/tsdj-transfer/ImageNet',
+                        default='',
                         help='path to dataset')
     parser.add_argument('--dataset', '-d', metavar='NAME', default='', nargs='+',
                         help='dataset type (default: ImageFolder/ImageTar if empty)')
@@ -196,10 +198,10 @@ def construct_parser(): # pylint: disable=R0915
                         help='how many batches to wait before logging training status')
     parser.add_argument('--recovery-interval', type=int, default=0, metavar='N',
                         help='how many batches to wait before writing recovery checkpoint')
-    parser.add_argument('--checkpoint-hist', type=int, default=10, metavar='N',
-                        help='number of checkpoints to keep (default: 10)')
+    parser.add_argument('--checkpoint-hist', type=int, default=2, metavar='N',
+                        help='number of checkpoints to keep (default: 2)')
     parser.add_argument('-j', '--workers', type=int, default=4, metavar='N',
-                        help='how many training processes to use (default: 1)')
+                        help='how many training processes to use (default: 4)')
     parser.add_argument('--save-images', action='store_true', default=False,
                         help='save images of input bathes every log interval for debugging')
     parser.add_argument('--amp', action='store_true', default=False,
@@ -218,8 +220,8 @@ def construct_parser(): # pylint: disable=R0915
                         help='path to output folder (default: none, current dir)')
     parser.add_argument('--experiment', default='', type=str, metavar='NAME',
                         help='name of train experiment, name of sub-folder for output')
-    parser.add_argument('--eval-metric', default='top1', type=str, metavar='EVAL_METRIC',
-                        help='Best metric (default: "top1"')
+    parser.add_argument('--eval-metric', default='SeqAcc', type=str, metavar='EVAL_METRIC',
+                        help='Best metric (default: "SeqAcc"')
     parser.add_argument('--tta', type=int, default=0, metavar='N',
                         help='Test/inference time augmentation (oversampling) factor. 0=None (default: 0)')
     parser.add_argument("--local_rank", default=0, type=int)
@@ -231,7 +233,7 @@ def construct_parser(): # pylint: disable=R0915
                         help='log training and validation metrics to wandb')
 
     # Not for training - to harmonize train and evaluate scripts.
-    parser.add_argument('--checkpoint', default='', type=str, metavar='PATH',
+    parser.add_argument('--checkpoint', default='', type=str, metavar='PATH', # TODO --resume and --checkpoint could be merged
                         help='path to latest checkpoint (default: none)')
     parser.add_argument('--legacy-jit', dest='legacy_jit', action='store_true',
                         help='use legacy jit mode for pytorch 1.5/1.5.1/1.6 to get back fusion performance')
@@ -264,9 +266,9 @@ def construct_parser(): # pylint: disable=R0915
     # TODO --from-experiment: Load settings from experiment, and let checkpoint
     # be the last.pth.tar. This is mostly similar to --config. Useful to test,
     # predict. Maybe also for training, where in this cast last.pth.tar will be
-    # used as --resume.
+    # used as --resume. (note args.yaml then used for args)
     parser.add_argument('--evalset', default='test', type=str, # TODO remove and use --val-split instead? Needs to be ok w/ "train-split-0.05"-style
-                        help='How to construct evaluation data when training, e.g., "test" or "train-split-0.05" for 5% of training data.')
+                        help='How to construct evaluation data when training, e.g., "test" or "train-split-0.05" for 5% of training data.')  # TODO change "train-split-0.05" style to "--val-split test[:50%]" style, see https://github.com/rwightman/pytorch-image-models/discussions/973
     parser.add_argument('--data-split', default=None, type=str, choices=['train', 'test', 'predict'],
                         help='Explicitly choose train/test/predict dataset. Default to appropriate (train to train, etc.)')
     # TODO subset of "cells" selection in some fashion. Perhaps even *-notation etc., to use, e.g., date*
@@ -276,7 +278,7 @@ def construct_parser(): # pylint: disable=R0915
                         help=(
                             'Provide **kwargs for formatter construction, which is needed in some cases. ',
                             'This should be provided in the form "kwarg1=XX:kwarg2=YY", i.e. : seperated.'
-                            )
+                        )
                         )
 
     return config_parser, parser
