@@ -67,7 +67,7 @@ def plot(
         include=None,
         ):
     if metrics is None:
-        metrics = ['eval_top1']
+        metrics = ['eval_SeqAcc']
 
     if include is None:
         runs = [x for x in os.listdir(root) if os.path.isdir('/'.join((root, x)))]
@@ -91,9 +91,9 @@ def plot(
 
     for run in runs:
         for metric in metrics:
-            if 'top' in metric:
+            if 'top' in metric or 'Acc' in metric:
                 if data[run][metric].max() > 1:
-                   data[run][metric] /= 100 
+                   data[run][metric] /= 100
 
     if smoothing:
         metrics_smoothed = []
@@ -107,53 +107,9 @@ def plot(
     _plot(metrics, runs, data, skip_first)
 
     appended = pd.concat(data.values())
-    print(appended.groupby('run')['eval_top1'].max().sort_values())
+    acc_metric = 'eval_top1' if 'top1' in metrics else 'eval_SeqAcc'
+
+    print(appended.groupby('run')[acc_metric].max().sort_values())
     if smoothing:
-        print(appended.groupby('run')['eval_top1_smooth'].max().sort_values())
+        print(appended.groupby('run')[f'{acc_metric}_smooth'].max().sort_values())
 
-
-def main():
-    plot(
-        root=r'Z:\faellesmappe\tsdj\timmsn\DC-manual',
-        exclude=[
-            # 'resnext50_32x4d-160-352-no-aug',
-            # 'resmlp24',
-            # 'resnext50_32x4d-160-352-random-erase-jitter',
-            # 'resnext50_32x4d-160-352-dropout',
-            # 'resnext50_32x4d-160-352-minimal-aug',
-            # 'resnext50_32x4d-160-352-droppath',
-            # 'resnext50_32x4d-160-352-dropout-droppath',
-            # 'ig_resnext101_32x8d-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
-            # 'resnext50_32x4d-high-lr',
-            # 'resnext50_32x4d-higher-lr',
-            # 'tf_efficientnetv2_s_in21k-old-aug-and-reg',
-            # 'tf_efficientnetv2_s_in21k-old-reg',
-            ],
-        skip_first=20,
-        metrics=['eval_top1'],
-        smoothing=0.6,
-        include=[
-            # 'efficientnetv2_rw_s-230-1370',
-            # 'efficientnetv2_rw_s-160-352-rand-and-random-erase-jitter-dropout-droppath-pretrained',
-            # 'efficientnetv2_rw_s-new-defaults',
-            # 'efficientnetv2_rw_s-new-defaults-Resize',
-            # 'efficientnetv2_rw_s-new-defaults-ResizePad',
-            # 'tf_efficientnetv2_s_in21ft1k',
-            # 'tf_efficientnetv2_s_in21k',
-            # 'tf_efficientnetv2_s_in21k-no-clip',
-            # 'tf_efficientnetv2_s_in21k-no-clip-old-aug-and-reg-with-ResizePad',
-            # 'tf_efficientnetv2_s_in21k-no-ResizePad',
-            # 'tf_efficientnetv2_s_in21k-old-aug',
-            # 'tf_efficientnetv2_s_in21k-old-aug-and-reg',
-            # 'tf_efficientnetv2_s_in21k-old-reg',
-            # 'tf_efficientnetv2_s_in21k-old-aug-ResizePad',
-            # 'tf_efficientnetv2_s_in21k-paper-like',
-            # 'efficientnetv2_rw_s-new-defaults-ResizePad-lbc',
-            'tf_efficientnetv2_s_in21k-old-aug-Resize',
-            'tf_efficientnetv2_s_in21k-RW-settings',
-            ]
-        )
-
-
-if __name__ == '__main__':
-    main()
