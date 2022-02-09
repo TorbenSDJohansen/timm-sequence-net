@@ -174,6 +174,19 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
     random_seed(args.seed, args.rank)
 
+    # See if implicit --resume is possible.
+    if args.resume == '' and args.output != '' and args.experiment != '':
+        potential_resume = os.path.join(args.output, args.experiment, 'last.pth.tar')
+        if os.path.isfile(potential_resume):
+            args.resume = potential_resume
+            if args.local_rank == 0:
+                print(f'--resume not specified, but continuing from experiment where checkpoint exists. Using "{args.resume}" to resume from.')
+
+    # If resuming, no sense in first loading pretrained weights and then
+    # overriding with resume checkpoint.
+    if args.resume:
+        args.pretrained = False
+
     model = create_model(
         args,
         args.model,
@@ -194,7 +207,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
     if args.local_rank == 0:
         _logger.info( # pylint: disable=W1202
-            f'Model {safe_model_name(args.model)} created, param count:{sum([m.numel() for m in model.parameters()])}')
+            f'Model {safe_model_name(args.model)} created, param count: {sum([m.numel() for m in model.parameters()])}')
 
     data_config = resolve_data_config(vars(args), model=model, verbose=args.local_rank == 0)
 
@@ -250,15 +263,6 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     else:
         if args.local_rank == 0:
             _logger.info('AMP not enabled. Training in float32.')
-
-    # TODO potentially move "setup checkpoint saver and eval metric tracking"
-    # block up here, and then use that info
-    if args.resume == '' and args.output != '' and args.experiment != '':
-        potential_resume = os.path.join(args.output, args.experiment, 'last.pth.tar')
-        if os.path.isfile(potential_resume):
-            args.resume = potential_resume
-            if args.local_rank == 0:
-                print(f'--resume not specified, but continuing from experiment where checkpoint exists. Using "{args.resume}" to resume from.')
 
     # optionally resume from a checkpoint
     resume_epoch = None
@@ -340,7 +344,6 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     if args.no_aug or not train_interpolation:
         train_interpolation = data_config['interpolation']
     loader_train = create_loader(
-        args,
         dataset_train,
         input_size=data_config['input_size'],
         batch_size=args.batch_size,
@@ -370,7 +373,6 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     )
 
     loader_eval = create_loader(
-        args,
         dataset_eval,
         input_size=data_config['input_size'],
         batch_size=args.validation_batch_size_multiplier * args.batch_size,
@@ -562,8 +564,8 @@ def train_one_epoch( # pylint: disable=R0913, R0914, R0912, R0915, C0116
                     '({batch_time.avg:.3f}s, {rate_avg:>7.2f}/s)  '
                     'LR: {lr:.3e}  '
                     'Data: {data_time.val:.3f} ({data_time.avg:.3f})'.format(
-                        epoch,
-                        batch_idx, len(loader),
+                        epoch + 1,
+                        batch_idx, last_idx,
                         100. * batch_idx / last_idx,
                         loss=losses_m,
                         batch_time=batch_time_m,
@@ -598,8 +600,13 @@ def train_one_epoch( # pylint: disable=R0913, R0914, R0912, R0915, C0116
 def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='', accuracy_fn=accuracy): # pylint: disable=R0913, R0914, C0116
     batch_time_m = AverageMeter()
     losses_m = AverageMeter()
-    top1_m = AverageMeter()
-    top5_m = AverageMeter()
+    acc_metric_1_m = AverageMeter()
+    acc_metric_2_m = AverageMeter()
+
+    if args.sequence_model:
+        acc_metric_1_name, acc_metric_2_name = 'SeqAcc', 'TokenAcc'
+    else:
+        acc_metric_1_name, acc_metric_2_name = 'Acc@1', 'Acc@5'
 
     model.eval()
 
@@ -628,21 +635,23 @@ def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='',
 
             loss = loss_fn(output, target)
 
-            # FIXME better naming. Remember also in eval script. Change logging
-            acc1, acc5 = accuracy_fn(output, target, topk=(1, 5))
+            if args.sequence_model:
+                acc_metric_1, acc_metric_2 = accuracy_fn(output, target)
+            else:
+                acc_metric_1, acc_metric_2 = accuracy_fn(output, target, topk=(1, 5))
 
             if args.distributed:
                 reduced_loss = reduce_tensor(loss.data, args.world_size)
-                acc1 = reduce_tensor(acc1, args.world_size)
-                acc5 = reduce_tensor(acc5, args.world_size)
+                acc_metric_1 = reduce_tensor(acc_metric_1, args.world_size)
+                acc_metric_2 = reduce_tensor(acc_metric_2, args.world_size)
             else:
                 reduced_loss = loss.data
 
             torch.cuda.synchronize()
 
             losses_m.update(reduced_loss.item(), input.size(0))
-            top1_m.update(acc1.item(), target.size(0))
-            top5_m.update(acc5.item(), target.size(0))
+            acc_metric_1_m.update(acc_metric_1.item(), target.size(0))
+            acc_metric_2_m.update(acc_metric_2.item(), target.size(0))
 
             batch_time_m.update(time.time() - end)
             end = time.time()
@@ -652,12 +661,18 @@ def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='',
                     '{0}: [{1:>4d}/{2}]  '
                     'Time: {batch_time.val:.3f} ({batch_time.avg:.3f})  '
                     'Loss: {loss.val:>7.4f} ({loss.avg:>6.4f})  '
-                    'Acc@1: {top1.val:>7.4f} ({top1.avg:>7.4f})  '
-                    'Acc@5: {top5.val:>7.4f} ({top5.avg:>7.4f})'.format(
+                    '{acc_metric_1_name}: {acc_metric_1_m.val:>7.4f} ({acc_metric_1_m.avg:>7.4f})  ' # FIXME
+                    '{acc_metric_2_name}: {acc_metric_2_m.val:>7.4f} ({acc_metric_2_m.avg:>7.4f})'.format( # FIXE
                         log_name, batch_idx, last_idx, batch_time=batch_time_m,
-                        loss=losses_m, top1=top1_m, top5=top5_m))
+                        loss=losses_m, acc_metric_1_name=acc_metric_1_name,
+                        acc_metric_2_name=acc_metric_2_name,
+                        acc_metric_1_m=acc_metric_1_m, acc_metric_2_m=acc_metric_2_m))
 
-    metrics = OrderedDict([('loss', losses_m.avg), ('top1', top1_m.avg), ('top5', top5_m.avg)])
+    metrics = OrderedDict([
+        ('loss', losses_m.avg),
+        (acc_metric_1_name, acc_metric_1_m.avg),
+        (acc_metric_2_name, acc_metric_2_m.avg),
+        ])
 
     return metrics
 
