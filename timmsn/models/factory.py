@@ -14,6 +14,8 @@ from timm.models import load_checkpoint
 
 from timm.models import create_model as timm_create_model
 
+from timm.models.layers import SelectAdaptivePool2d
+
 from .layers import SequenceEstimator
 
 
@@ -68,6 +70,7 @@ def _extract_timm_feature_extractor(model):
 
     return model, fc_in
 
+
 class SequenceNet(nn.Module):
     def __init__( # pylint: disable=R0913
             self,
@@ -76,21 +79,66 @@ class SequenceNet(nn.Module):
             out_nodes: int,
             output_sizes: list or tuple,
         ):
-        super(SequenceNet, self).__init__()
+        super().__init__()
 
         self.feature_extractor = feature_extractor
         self.classifier = _build_classifier(classifier, out_nodes, output_sizes)
 
-    def forward(self, x): # pylint: disable=W0221
+    def forward(self, x): # pylint: disable=C0103, C0116
         x = self.feature_extractor(x)
         x = self.classifier(x)
 
         return x
 
 
+class SequenceNetV2(nn.Module):
+    def __init__(
+            self,
+            inner_model: nn.Module,
+            global_pool: str,
+            classifier: str,
+            output_sizes: list or tuple,
+        ):
+        super().__init__()
+
+        # TODO get nb_out_nodes. Which way is best? Is else clause ever relevant? Test!
+        if hasattr(inner_model, 'num_features'):
+            nb_out_nodes = inner_model.num_features
+        else:
+            nb_out_nodes = inner_model.get_classifier().in_features
+
+        inner_model.reset_classifier(0) # to not waste memory on unused layer
+
+        # TODO check if drop_rate always attr. Otherwise pass as argument to __init__
+        self.drop_rate = inner_model.drop_rate
+
+        self.inner_model = inner_model
+
+        # TODO Flatten always?
+        self.global_pool = SelectAdaptivePool2d(pool_type=global_pool, flatten=True)
+
+        # Dropout could also happen inside classifier. This could allow more
+        # sophisticated dropout, e.g., seperate  for each head
+        self.dropout = nn.Dropout(self.drop_rate)
+
+        self.classifier = _build_classifier(classifier, nb_out_nodes, output_sizes)
+
+    def forward_features(self, x): # pylint: disable=C0103, C0116
+        # TODO probably not possibel for ViT-style models?
+        return self.inner_model.forward_features(x)
+
+    def forward(self, x): # pylint: disable=C0103, C0116
+        x = self.forward_features(x)
+        x = self.global_pool(x)
+        x = self.dropout(x)
+        x = self.classifier(x)
+
+        return x
+
+
 def create_model(
-        args,
         model_name,
+        sqnet_version: str,
         classifier: str = 'multi-branch',
         pretrained=False,
         checkpoint_path='',
@@ -98,7 +146,7 @@ def create_model(
         exportable=None,
         no_jit=None,
         **kwargs,
-    ): # matching "signature" aside from classifier... now time to "hack" it together
+    ):
     num_classes = kwargs['num_classes'] if 'num_classes' in kwargs else None
 
     if isinstance(num_classes, list):
@@ -115,10 +163,11 @@ def create_model(
         )
 
     if isinstance(num_classes, list):
-        if args.local_rank == 0:
-            print(f'Setting up custom SequenceNet model with sequence {num_classes}!')
-        model, out_nodes = _extract_timm_feature_extractor(model)
-        model = SequenceNet(model, classifier, out_nodes, num_classes)
+        if sqnet_version == 'v1':
+            model, out_nodes = _extract_timm_feature_extractor(model)
+            model = SequenceNet(model, classifier, out_nodes, num_classes)
+        elif sqnet_version == 'v2':
+            model = SequenceNetV2(model, kwargs['global_pool'], classifier, num_classes)
 
     if checkpoint_path:
         load_checkpoint(model, checkpoint_path)

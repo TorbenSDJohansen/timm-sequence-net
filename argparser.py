@@ -278,7 +278,9 @@ def construct_parser(): # pylint: disable=R0915
                         help=(
                             'Provide **kwargs for formatter construction, which is needed in some cases. ',
                             'This should be provided in the form "kwarg1=XX:kwarg2=YY", i.e. : seperated.'
+                            )
                         )
-                        )
+    parser.add_argument('--sqnet-version', type=str, default='v2', choices=['v1', 'v2'],
+                        help='SequenceNet version to base sequence model on.')
 
     return config_parser, parser

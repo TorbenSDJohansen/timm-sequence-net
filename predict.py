@@ -65,8 +65,8 @@ def main():
 
     # create model
     model = create_model(
-        args,
         args.model,
+        sqnet_version=args.sqnet_version,
         num_classes=args.num_classes,
         in_chans=3,
         pretrained=args.pretrained,
@@ -89,7 +89,6 @@ def main():
         load_bytes=args.tf_preprocessing, class_map=args.class_map)
 
     loader = create_loader(
-        args,
         dataset,
         input_size=config['input_size'],
         batch_size=args.batch_size,

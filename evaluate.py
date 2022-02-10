@@ -73,7 +73,6 @@ def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R09
 
     output_dir = args.output
     assert not os.path.isdir(output_dir), f'cannot write to already existing dir {output_dir}'
-    os.makedirs(output_dir) # TODO move to right before write, then crash earlier does not leave empty folder. w/ exist_ok=False explicitly stated
 
     if args.checkpoint == '':
         print('WARNING: Evaluating without any checkpoint to load model from.')
@@ -122,8 +121,8 @@ def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R09
 
     # create model
     model = create_model(
-        args,
         args.model,
+        sqnet_version=args.sqnet_version,
         pretrained=args.pretrained,
         num_classes=args.num_classes,
         in_chans=3,
@@ -187,7 +186,6 @@ def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R09
 
     crop_pct = 1.0 if test_time_pool else data_config['crop_pct']
     loader = create_loader(
-        args,
         dataset,
         input_size=data_config['input_size'],
         batch_size=args.batch_size,
@@ -240,6 +238,7 @@ def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R09
         eval_dfs = {k: v for k, v in eval_dfs.items() if len(v) > 0}
 
     print(f'Writing output to "{output_dir}".')
+    os.makedirs(output_dir, exist_ok=False)
 
     multiple_coverage_acc_plot(
         eval_dfs=eval_dfs,

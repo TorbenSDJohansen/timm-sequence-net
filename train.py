@@ -188,8 +188,8 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         args.pretrained = False
 
     model = create_model(
-        args,
         args.model,
+        sqnet_version=args.sqnet_version,
         pretrained=args.pretrained,
         num_classes=args.num_classes,
         drop_rate=args.drop,
@@ -596,7 +596,7 @@ def train_one_epoch( # pylint: disable=R0913, R0914, R0912, R0915, C0116
 
     return OrderedDict([
         ('loss', losses_m.avg),
-        ('epoch_time', batch_time_m.sum),
+        ('epoch_time', batch_time_m.sum), # FIXME this is not correct, does not count time in final IF blocks of train loop
         ])
 
 
