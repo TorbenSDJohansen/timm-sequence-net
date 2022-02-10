@@ -451,10 +451,12 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
             if args.distributed and hasattr(loader_train.sampler, 'set_epoch'):
                 loader_train.sampler.set_epoch(epoch)
 
+            start_epoch_time = time.time()
             train_metrics = train_one_epoch(
                 epoch, model, loader_train, optimizer, train_loss_fn, args,
                 lr_scheduler=lr_scheduler, saver=saver, output_dir=output_dir,
                 amp_autocast=amp_autocast, loss_scaler=loss_scaler, model_ema=model_ema, mixup_fn=mixup_fn)
+            train_metrics['epoch_time'] = time.time() - start_epoch_time
 
             if args.distributed and args.dist_bn in ('broadcast', 'reduce'):
                 if args.local_rank == 0:
@@ -599,7 +601,7 @@ def train_one_epoch( # pylint: disable=R0913, R0914, R0912, R0915, C0116
 
     return OrderedDict([
         ('loss', losses_m.avg),
-        ('epoch_time', batch_time_m.sum), # FIXME this is not correct, does not count time in final IF blocks of train loop
+        # ('total_batch_time', batch_time_m.sum), # Not particularly interesting, captured in epoch time
         ])
 
 
