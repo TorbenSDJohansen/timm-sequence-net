@@ -76,6 +76,10 @@ def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R09
 
     if args.checkpoint == '':
         print('WARNING: Evaluating without any checkpoint to load model from.')
+    else:
+        # If checkpoint, no sense in first loading pretrained weights and then
+        # overriding with resume checkpoint.
+        args.pretrained = False
 
     if len(args.dataset) == 1:
         args.dataset = args.dataset[0]
