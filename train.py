@@ -182,9 +182,12 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
             if args.local_rank == 0:
                 print(f'--resume not specified, but continuing from experiment where checkpoint exists. Using "{args.resume}" to resume from.')
 
-    # If resuming, no sense in first loading pretrained weights and then
-    # overriding with resume checkpoint.
+    # If resuming, no sense in first loading pretrained weights or initial
+    # checkpoint and then overwriting with resume checkpoint.
     if args.resume:
+        args.pretrained = False
+        args.initial_checkpoint = False
+    elif args.initial_checkpoint: # And no sense 2x load here either
         args.pretrained = False
 
     model = create_model(
