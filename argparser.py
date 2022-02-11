@@ -245,11 +245,11 @@ def construct_parser(): # pylint: disable=R0915
                         help='Number of GPUS to use')
     parser.add_argument('--tf-preprocessing', action='store_true', default=False,
                         help='Use Tensorflow preprocessing pipeline (require CPU TF installed')
-    parser.add_argument('--class-map', default='', type=str, metavar='FILENAME',
+    parser.add_argument('--class-map', default='', type=str, metavar='FILENAME', # TODO delete?
                         help='path to class to idx mapping file (default: "")')
-    parser.add_argument('--valid-labels', default='', type=str, metavar='FILENAME',
+    parser.add_argument('--valid-labels', default='', type=str, metavar='FILENAME', # TODO delete?
                         help='Valid label indices txt file for validation of partial label space')
-    parser.add_argument('--real-labels', default='', type=str, metavar='FILENAME',
+    parser.add_argument('--real-labels', default='', type=str, metavar='FILENAME', # TODO delete?
                         help='Real labels JSON file for imagenet evaluation')
 
     # Extensions
