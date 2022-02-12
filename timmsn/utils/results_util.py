@@ -268,6 +268,101 @@ def predict_sequence( # pylint: disable=R0914, R0912
     return preds, seq_prob, files, labels, digit_probs
 
 
+@torch.no_grad()
+def predict_sequence_v2( # pylint: disable=R0913, R0914
+        model: torch.nn.Module,
+        loader: torch.utils.data.DataLoader,
+        amp_autocast: type,
+        no_prefetcher: bool,
+        channels_last: bool,
+        retrieve_labels: bool = False,
+        ) -> (np.ndarray, np.ndarray, np.ndarray, np.ndarray or list):
+    """
+    Obtain the predictions of a model on a dataset as well as the estimated
+    probabilities of the entire sequence (assuming independence, i.e. estimated
+    as the product on token probabilities). Iterates over batches of a data
+    loader.
+
+    Parameters
+    ----------
+    model : torch.nn.Module
+        Neural network model.
+    loader : torch.utils.data.DataLoader
+        DataLoader to iterate over for batches.
+    amp_autocast : type
+        Type of AMP to use (can be no AMP).
+    no_prefetcher : bool
+        Whether loader uses prefetcher.
+    channels_last : bool
+        Whether to use channels last layout (C H W -> H W C).
+    retrieve_labels : bool
+        Whether to retrieve the labels from the DataLoader. Note that these may
+        not always exist, hence the option NOT to retrieve labels. The default
+        is False.
+
+    Returns
+    -------
+    preds : np.ndarray
+        Array of shape (number of observations, length of sequence) with the
+        predictions for each element in each sequence.
+    seq_prob : np.ndarray
+        Array of shape (number of observations,) with the estimated certainty
+        of the specific prediction, calculated as the product of the
+        certainties of the predictions of the individual elements of the
+        sequence.
+    files : np.ndarray
+        Array of shape (number of observations,) with the filenames, including
+        the full path to the file.
+    labels : np.ndarray or empty list
+        Array of shape (number of observations,) with labels or, provided
+        `retrieve_labels` is False, an empty list.
+    digit_probs : np.ndarray
+        Array of shape (number of observations, length of sequence) with the
+        predicted probabilities for each element in each sequence.
+
+    """
+    probabilities = []
+    labels = []
+
+    if hasattr(loader.dataset.parser, 'files'):
+        files = loader.dataset.parser.files
+    else:
+        files = loader.dataset.parser.samples[:, 0]
+
+    for batch_idx, (image, target) in enumerate(loader, start=1):
+        if batch_idx % 10 == 0:
+            print(f'Predicting on batch {batch_idx} of {len(loader)}.')
+
+        if no_prefetcher:
+            target = target.cuda()
+            image = image.cuda()
+
+        if channels_last:
+            image = image.contiguous(memory_format=torch.channels_last) # pylint: disable=E1101
+
+        with amp_autocast():
+            output = model(image)
+
+        prob = [torch.nn.functional.softmax(x, dim=1) for x in output]
+        probabilities.append([p.cpu().detach().numpy() for p in prob])
+
+        if retrieve_labels:
+            labels.append(target.cpu().numpy())
+
+    probabilities_flat = [np.concatenate(
+        [probabilities[i][j] for i in range(len(probabilities))]
+        ) for j in range(len(probabilities[0]))]
+
+    preds = np.c_[[np.argmax(p, axis=1) for p in probabilities_flat]].T
+    digit_probs = np.c_[[np.max(p, axis=1) for p in probabilities_flat]].T
+    seq_prob = np.prod(digit_probs, axis=1)
+
+    if retrieve_labels:
+        labels = np.concatenate(labels)
+
+    return preds, seq_prob, files, labels, digit_probs
+
+
 def eval_sequence(
         targets: np.ndarray,
         preds: np.ndarray,

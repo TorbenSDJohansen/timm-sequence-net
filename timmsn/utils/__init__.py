@@ -10,6 +10,7 @@ from .setup_functions import prepare_labels, prepare_fnames
 from .metrics import sequence_accuracy
 from .results_util import (
     predict_sequence,
+    predict_sequence_v2,
     multiple_coverage_acc_plot,
     multiple_certainty_acc_plot,
     MontageMaker

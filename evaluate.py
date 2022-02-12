@@ -5,18 +5,14 @@
 
 
 import os
-import time
 import logging
-from collections import OrderedDict
-from contextlib import suppress
 
-import cv2
+from contextlib import suppress
 
 import numpy as np
 import pandas as pd
 
 import torch
-import torch.nn as nn
 import torch.nn.parallel
 
 from timm.models import (
@@ -26,30 +22,33 @@ from timm.models import (
 from timm.data import (
     create_dataset,
     resolve_data_config,
-    RealLabelsImagenet,
     )
 from timm.utils import (
-    accuracy,
-    AverageMeter,
     setup_default_logging,
     set_jit_legacy,
     )
 
 # timmsn imports
-from timmsn.loss import SequenceCrossEntropy
 from timmsn.utils import (
-    sequence_accuracy,
-    predict_sequence,
+    predict_sequence_v2,
     multiple_coverage_acc_plot,
     multiple_certainty_acc_plot,
     MontageMaker,
     )
 from timmsn.models import create_model
 from timmsn.data import create_loader
+from timmsn.data.parsers import setup_sqnet_parser
 
 # other imports
-from setup_custom_parsers import setup_bdatasets_parser, setup_sqnet_parser
+from setup_custom_parsers import setup_bdatasets_parser
 from train import _parse_args
+
+has_cv2 = False # pylint: disable=C0103
+try:
+    import cv2
+    has_cv2 = True # pylint: disable=C0103
+except ImportError:
+    pass
 
 has_apex = False # pylint: disable=C0103
 try:
@@ -65,10 +64,11 @@ try:
 except AttributeError:
     pass
 
+
 torch.backends.cudnn.benchmark = True
 _logger = logging.getLogger('validate') # pylint: disable=C0103
 
-def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R0914, R0912, R0915
+def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     args.pretrained = args.pretrained or not args.checkpoint
 
     output_dir = args.output
@@ -78,7 +78,7 @@ def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R09
         print('WARNING: Evaluating without any checkpoint to load model from.')
     else:
         # If checkpoint, no sense in first loading pretrained weights and then
-        # overriding with resume checkpoint.
+        # overriding with checkpoint.
         args.pretrained = False
 
     if len(args.dataset) == 1:
@@ -161,32 +161,9 @@ def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R09
     if args.num_gpu > 1:
         model = torch.nn.DataParallel(model, device_ids=list(range(args.num_gpu)))
 
-    if args.sequence_model:
-        criterion = SequenceCrossEntropy().cuda()
-    else:
-        criterion = nn.CrossEntropyLoss().cuda()
-
-    # setup accuracy function
-    if args.sequence_model:
-        validate_accuracy_fn = sequence_accuracy
-    else:
-        validate_accuracy_fn = accuracy
-
     dataset = create_dataset(
         root=args.data_dir, name=parser_eval or args.dataset, split=args.val_split,
         load_bytes=args.tf_preprocessing, class_map=args.class_map)
-
-    if args.valid_labels:
-        with open(args.valid_labels, 'r') as f: # pylint: disable=C0103
-            valid_labels = {int(line.rstrip()) for line in f}
-            valid_labels = [i in valid_labels for i in range(args.num_classes)]
-    else:
-        valid_labels = None
-
-    if args.real_labels:
-        real_labels = RealLabelsImagenet(dataset.filenames(basename=True), real_json=args.real_labels)
-    else:
-        real_labels = None
 
     crop_pct = 1.0 if test_time_pool else data_config['crop_pct']
     loader = create_loader(
@@ -202,16 +179,16 @@ def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R09
         pin_memory=args.pin_mem,
         tf_preprocessing=args.tf_preprocessing)
 
-    batch_time = AverageMeter()
-    losses = AverageMeter()
-    top1 = AverageMeter()
-    top5 = AverageMeter()
-
     model.eval()
 
-    # TODO predict_sequence is outdated, not using things such as AMP.
-    # Nice to have, as similar in structure to old way, but outdated.
-    preds, seq_prob, files, labels, digit_probs = predict_sequence(model, loader, True)
+    preds, seq_prob, files, labels, digit_probs = predict_sequence_v2(
+        model=model,
+        loader=loader,
+        amp_autocast=amp_autocast,
+        no_prefetcher=args.no_prefetcher,
+        channels_last=args.channels_last,
+        retrieve_labels=True,
+        )
 
     print('Cleaning predictions and labels.')
     preds_clean = np.array(list(map(clean_pred, preds)))
@@ -241,98 +218,36 @@ def validate(args, perform_old_eval: bool = False): # pylint: disable=C0116, R09
             }
         eval_dfs = {k: v for k, v in eval_dfs.items() if len(v) > 0}
 
-    print(f'Writing output to "{output_dir}".')
     os.makedirs(output_dir, exist_ok=False)
-
-    multiple_coverage_acc_plot(
-        eval_dfs=eval_dfs,
-        fn_cov_acc_plot=os.path.join(output_dir, 'cov_acc.png'),
-        )
-    multiple_certainty_acc_plot(
-        eval_dfs=eval_dfs,
-        fn_cer_acc_plot=os.path.join(output_dir, 'cer_acc.png'),
-        )
-
-    montage_maker = MontageMaker(
-        files=files,
-        im_shape=tuple(args.input_size[-2:][::-1]),
-        preds=preds_clean,
-        seq_prob=seq_prob,
-        targets=labels_clean,
-        )
-    montage = montage_maker.build_correct_incorrect_montage(10)
-    cv2.imwrite(os.path.join(output_dir, 'montage.png'), montage) # pylint: disable=E1101
+    print(f'Writing output to "{output_dir}".')
 
     pred_df.to_csv(os.path.join(output_dir, 'preds.csv'), index=False)
 
-    if not perform_old_eval:
-        return None
+    if args.plots is not None and 'cov-acc' in args.plots:
+        multiple_coverage_acc_plot(
+            eval_dfs=eval_dfs,
+            fn_cov_acc_plot=os.path.join(output_dir, 'cov_acc.png'),
+            )
 
-    with torch.no_grad():
-        # warmup, reduce variability of first batch time, especially for comparing torchscript vs non
-        input = torch.randn((args.batch_size,) + tuple(data_config['input_size'])).cuda() # pylint: disable=E1101, W0622
-        if args.channels_last:
-            input = input.contiguous(memory_format=torch.channels_last) # pylint: disable=E1101
-        model(input)
-        end = time.time()
-        for batch_idx, (input, target) in enumerate(loader):
-            if args.no_prefetcher:
-                target = target.cuda()
-                input = input.cuda()
-            if args.channels_last:
-                input = input.contiguous(memory_format=torch.channels_last) # pylint: disable=E1101
+    if args.plots is not None and 'cer-acc' in args.plots:
+        multiple_certainty_acc_plot(
+            eval_dfs=eval_dfs,
+            fn_cer_acc_plot=os.path.join(output_dir, 'cer_acc.png'),
+            )
 
-            # compute output
-            with amp_autocast():
-                output = model(input)
-
-            if valid_labels is not None:
-                output = output[:, valid_labels]
-            loss = criterion(output, target)
-
-            if real_labels is not None:
-                real_labels.add_result(output)
-
-            # measure accuracy and record loss
-            acc1, acc5 = validate_accuracy_fn(output, target, topk=(1, 5))
-            losses.update(loss.item(), input.size(0))
-
-            top1.update(acc1.item(), target.size(0))
-            top5.update(acc5.item(), target.size(0))
-
-            # measure elapsed time
-            batch_time.update(time.time() - end)
-            end = time.time()
-
-            if batch_idx % args.log_interval == 0:
-                _logger.info(
-                    'Test: [{0:>4d}/{1}]  '
-                    'Time: {batch_time.val:.3f}s ({batch_time.avg:.3f}s, {rate_avg:>7.2f}/s)  '
-                    'Loss: {loss.val:>7.4f} ({loss.avg:>6.4f})  '
-                    'Acc@1: {top1.val:>7.3f} ({top1.avg:>7.3f})  '
-                    'Acc@5: {top5.val:>7.3f} ({top5.avg:>7.3f})'.format(
-                        batch_idx, len(loader), batch_time=batch_time,
-                        rate_avg=input.size(0) / batch_time.avg,
-                        loss=losses, top1=top1, top5=top5))
-
-    if real_labels is not None:
-        # real labels mode replaces topk values at the end
-        top1a, top5a = real_labels.get_accuracy(k=1), real_labels.get_accuracy(k=5)
-    else:
-        top1a, top5a = top1.avg, top5.avg
-    results = OrderedDict(
-        top1=round(top1a, 4), top1_err=round(100 - top1a, 4),
-        top5=round(top5a, 4), top5_err=round(100 - top5a, 4),
-        param_count=round(param_count / 1e6, 2),
-        img_size=data_config['input_size'][-1],
-        cropt_pct=crop_pct,
-        interpolation=data_config['interpolation'])
-
-    _logger.info(' * Acc@1 {:.3f} ({:.3f}) Acc@5 {:.3f} ({:.3f})'.format(
-        results['top1'], results['top1_err'], results['top5'], results['top5_err']))
-
-    return results
-
+    if args.plots is not None and 'montage' in args.plots:
+        if has_cv2:
+            montage_maker = MontageMaker(
+                files=files,
+                im_shape=tuple(args.input_size[-2:][::-1]),
+                preds=preds_clean,
+                seq_prob=seq_prob,
+                targets=labels_clean,
+                )
+            montage = montage_maker.build_correct_incorrect_montage(10)
+            cv2.imwrite(os.path.join(output_dir, 'montage.png'), montage) # pylint: disable=E1101
+        else:
+            _logger.warning('You have requested to create cv2 montage but package not found.')
 
 def main():
     setup_default_logging()
