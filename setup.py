@@ -2,7 +2,7 @@
 
 Inspired by timm.
 """
-from setuptools import setup
+from setuptools import setup, find_packages
 from codecs import open
 from os import path
 
@@ -20,7 +20,5 @@ setup(
     author='Torben Skov Dyg Johansen',
     author_email='tsdj@sam.sdu.dk',
     url='https://github.com/TorbenSDJohansen/timm-sequence-net',
-    packages=[
-        'timmsn',
-        ]
+    packages=find_packages(exclude=['cfgs', 'docs', 'examples', 'helpers', 'tests']),
 )
