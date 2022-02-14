@@ -37,7 +37,7 @@ pip install imutils timm
 
 After making sure all dependencies are installed, use the following code to install `timmsn`.
 ```
-pip install -e .
+pip install path/to/timm-sequence-net
 ```
 
 Note that `timmsn` is particularly useful with `bdatasets`.
