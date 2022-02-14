@@ -233,7 +233,7 @@ def construct_parser(): # pylint: disable=R0915
                         help='log training and validation metrics to wandb')
 
     # Not for training - to harmonize train and evaluate scripts.
-    parser.add_argument('--checkpoint', default='', type=str, metavar='PATH', # TODO --resume and --checkpoint could be merged
+    parser.add_argument('--checkpoint', default='', type=str, metavar='PATH', # --resume and --checkpoint could be merged
                         help='path to latest checkpoint (default: none)')
     parser.add_argument('--legacy-jit', dest='legacy_jit', action='store_true',
                         help='use legacy jit mode for pytorch 1.5/1.5.1/1.6 to get back fusion performance')
@@ -245,12 +245,12 @@ def construct_parser(): # pylint: disable=R0915
                         help='Number of GPUS to use')
     parser.add_argument('--tf-preprocessing', action='store_true', default=False,
                         help='Use Tensorflow preprocessing pipeline (require CPU TF installed')
-    parser.add_argument('--class-map', default='', type=str, metavar='FILENAME', # TODO delete?
-                        help='path to class to idx mapping file (default: "")')
-    parser.add_argument('--valid-labels', default='', type=str, metavar='FILENAME', # TODO delete?
-                        help='Valid label indices txt file for validation of partial label space')
-    parser.add_argument('--real-labels', default='', type=str, metavar='FILENAME', # TODO delete?
-                        help='Real labels JSON file for imagenet evaluation')
+    # parser.add_argument('--class-map', default='', type=str, metavar='FILENAME', # TODO delete?
+    #                     help='path to class to idx mapping file (default: "")')
+    # parser.add_argument('--valid-labels', default='', type=str, metavar='FILENAME', # TODO delete?
+    #                     help='Valid label indices txt file for validation of partial label space')
+    # parser.add_argument('--real-labels', default='', type=str, metavar='FILENAME', # TODO delete?
+    #                     help='Real labels JSON file for imagenet evaluation')
 
     # Extensions
     parser.add_argument('--sequence-model', action='store_true', default=True, # TODO Instead of arg, consider make case always
@@ -262,7 +262,7 @@ def construct_parser(): # pylint: disable=R0915
     parser.add_argument('--initial-log', action='store_true', default=False,
                         help='Whether to perform initial save of train and eval images.')
     parser.add_argument('--plots', type=str, nargs='+', default=None, choices=['montage', 'cov-acc', 'cer-acc'],
-                        help='Which plots to make when evaluating.') # TODO also montage valid for predict
+                        help='Which plots to make when evaluating (for montage, also predict).')
     parser.add_argument('--eval-plots-omit-most-occ', type=int, default=0,
                         help='Perform eval cer/acc and cov/acc plots with omitting most k common classes (of labels).')
     # TODO --from-experiment: Load settings from experiment, and let checkpoint

@@ -6,10 +6,10 @@
 
 import os
 import logging
-import datetime
+
+from contextlib import suppress
 
 import torch
-import cv2
 
 import numpy as np
 import pandas as pd
@@ -20,15 +20,37 @@ from timm.utils import setup_default_logging
 
 # timmsn imports
 from timmsn.utils import (
-    predict_sequence,
+    predict_sequence_v2,
     MontageMaker,
     )
 from timmsn.models import create_model
 from timmsn.data import create_loader
+from timmsn.data.parsers import setup_sqnet_parser
 
 # other imports
-from setup_custom_parsers import setup_bdatasets_parser, setup_sqnet_parser
+from setup_custom_parsers import setup_bdatasets_parser
 from train import _parse_args
+
+has_cv2 = False # pylint: disable=C0103
+try:
+    import cv2
+    has_cv2 = True # pylint: disable=C0103
+except ImportError:
+    pass
+
+has_apex = False # pylint: disable=C0103
+try:
+    from apex import amp
+    has_apex = True # pylint: disable=C0103
+except ImportError:
+    pass
+
+has_native_amp = False # pylint: disable=C0103
+try:
+    if getattr(torch.cuda.amp, 'autocast') is not None:
+        has_native_amp = True # pylint: disable=C0103
+except AttributeError:
+    pass
 
 torch.backends.cudnn.benchmark = True
 _logger = logging.getLogger('inference') # pylint: disable=C0103
@@ -38,6 +60,9 @@ def main():
     args, _ = _parse_args()
 
     args.pretrained = args.pretrained or not args.checkpoint
+
+    output_dir = args.output
+    assert not os.path.isdir(output_dir), f'cannot write to already existing dir {output_dir}'
 
     if args.checkpoint == '':
         print('WARNING: Predicting without any checkpoint to load model from.')
@@ -49,15 +74,15 @@ def main():
     if len(args.dataset) == 1:
         args.dataset = args.dataset[0]
 
-    parser_eval = clean_pred = None
+    parser_predict = clean_pred = None
     if isinstance(args.dataset, str) and args.dataset.startswith('bdatasets.'):
         assert args.sequence_model, 'bdatasets are for sequences'
-        parser_predict, clean_pred = setup_bdatasets_parser(
+        parser_predict, _, clean_pred = setup_bdatasets_parser(
             args=args, purpose='predict', split=args.bdatasets_split or 'predict',
             )
     elif args.formatter is not None:
         assert args.sequence_model
-        parser_eval, clean_pred = setup_sqnet_parser(
+        parser_predict, _, clean_pred = setup_sqnet_parser(
             args=args, purpose='predict', split=args.data_split or 'predict',
             )
 
@@ -66,6 +91,24 @@ def main():
     else:
         assert args.num_classes is None or len(args.num_classes) == 1
         args.num_classes = None if args.num_classes is None else args.num_classes[0]
+
+    args.prefetcher = not args.no_prefetcher
+    amp_autocast = suppress  # do nothing
+    if args.amp:
+        if has_native_amp:
+            args.native_amp = True
+        elif has_apex:
+            args.apex_amp = True
+        else:
+            _logger.warning("Neither APEX or Native Torch AMP is available.")
+    assert not args.apex_amp or not args.native_amp, "Only one AMP mode should be set."
+    if args.native_amp:
+        amp_autocast = torch.cuda.amp.autocast
+        _logger.info('Validating in mixed precision with native PyTorch AMP.')
+    elif args.apex_amp:
+        _logger.info('Validating in mixed precision with NVIDIA APEX AMP.')
+    else:
+        _logger.info('Validating in float32. AMP not enabled.')
 
     # create model
     model = create_model(
@@ -83,10 +126,16 @@ def main():
     config = resolve_data_config(vars(args), model=model)
     model, test_time_pool = (model, False) if args.no_test_pool else apply_test_time_pool(model, config)
 
+    model = model.cuda()
+
+    if args.apex_amp:
+        model = amp.initialize(model, opt_level='O1')
+
+    if args.channels_last:
+        model = model.to(memory_format=torch.channels_last) # pylint: disable=E1101
+
     if args.num_gpu > 1:
-        model = torch.nn.DataParallel(model, device_ids=list(range(args.num_gpu))).cuda()
-    else:
-        model = model.cuda()
+        model = torch.nn.DataParallel(model, device_ids=list(range(args.num_gpu)))
 
     dataset = create_dataset(
         root=args.data_dir, name=parser_predict or args.dataset, split=args.val_split,
@@ -96,7 +145,7 @@ def main():
         dataset,
         input_size=config['input_size'],
         batch_size=args.batch_size,
-        use_prefetcher=True,
+        use_prefetcher=args.prefetcher,
         interpolation=config['interpolation'],
         mean=config['mean'],
         std=config['std'],
@@ -105,16 +154,14 @@ def main():
 
     model.eval()
 
-    output_dir = os.path.join(
-        args.output, args.experiment,
-        ''.join(('pred-', datetime.datetime.now().strftime('%Y-%m-%d-%H-%M-%S'))),
+    preds, seq_prob, files, _, digit_probs = predict_sequence_v2(
+        model=model,
+        loader=loader,
+        amp_autocast=amp_autocast,
+        no_prefetcher=args.no_prefetcher,
+        channels_last=args.channels_last,
+        retrieve_labels=False,
         )
-    assert not os.path.isdir(output_dir)
-    os.makedirs(output_dir)
-
-    # TODO predict_sequence is outdated, not using things such as AMP.
-    # Nice to have, as similar in structure to old way, but outdated.
-    preds, seq_prob, files, _, digit_probs = predict_sequence(model, loader, False)
 
     print('Cleaning predictions and labels.')
     preds_clean = np.array(list(map(clean_pred, preds)))
@@ -129,19 +176,24 @@ def main():
         for i, probs in enumerate(digit_probs.T):
             pred_df[f'prob_{i}'] = probs
 
+    os.makedirs(output_dir)
     print(f'Writing output to "{output_dir}".')
 
-    montage_maker = MontageMaker(
-        files=files,
-        im_shape=tuple(args.input_size[-2:][::-1]),
-        preds=preds_clean,
-        seq_prob=seq_prob,
-        targets=None,
-        )
-    montage = montage_maker.build_simple_montage((2, 10))
-    cv2.imwrite(os.path.join(output_dir, 'montage.png'), montage) # pylint: disable=E1101
-
     pred_df.to_csv(os.path.join(output_dir, 'preds.csv'), index=False)
+
+    if args.plots is not None and 'montage' in args.plots:
+        if has_cv2:
+            montage_maker = MontageMaker(
+                files=files,
+                im_shape=tuple(args.input_size[-2:][::-1]),
+                preds=preds_clean,
+                seq_prob=seq_prob,
+                targets=None,
+                )
+            montage = montage_maker.build_simple_montage((2, 10))
+            cv2.imwrite(os.path.join(output_dir, 'montage.png'), montage) # pylint: disable=E1101
+        else:
+            _logger.warning('You have requested to create cv2 montage but package not found.')
 
 
 if __name__ == '__main__':

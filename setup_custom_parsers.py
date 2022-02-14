@@ -281,8 +281,8 @@ def setup_sqnet_parser(args, purpose: str, split: str = None):
         data_info_test.update(_locate_data(args.data_dir, 'test', args.dataset))
         return (*_setup_sqnet_train_eval_parsers(args, data_info, data_info_test), data_info['clean_pred'])
     if purpose == 'test':
-        return _setup_sqnet_test_parser(args, data_info), data_info['clean_pred']
+        return _setup_sqnet_test_parser(args, data_info), None, data_info['clean_pred']
     if purpose == 'predict':
-        return _setup_sqnet_predict_parser(data_info), data_info['clean_pred']
+        return _setup_sqnet_predict_parser(data_info), None, data_info['clean_pred']
 
     raise Exception

@@ -9,12 +9,17 @@ import math
 
 import imutils
 import torch
-import cv2
 
 import numpy as np
 
 from matplotlib import pyplot as plt
 
+has_cv2 = False # pylint: disable=C0103
+try:
+    import cv2
+    has_cv2 = True # pylint: disable=C0103
+except ImportError:
+    pass
 
 class MontageMaker():
     """
@@ -59,6 +64,8 @@ class MontageMaker():
             seq_prob: np.ndarray = None,
             targets: np.ndarray = None,
         ):
+        assert has_cv2, 'cannot create montages without cv2 installed'
+
         for arr in (preds, seq_prob, targets):
             if arr is not None:
                 assert len(arr) == len(files)

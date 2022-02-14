@@ -87,12 +87,12 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     parser_eval = clean_pred = None
     if isinstance(args.dataset, str) and args.dataset.startswith('bdatasets.'):
         assert args.sequence_model, 'bdatasets are for sequences'
-        parser_eval, clean_pred = setup_bdatasets_parser(
+        parser_eval, _, clean_pred = setup_bdatasets_parser(
             args=args, purpose='test', split=args.bdatasets_split or 'test',
             )
     elif args.formatter is not None:
         assert args.sequence_model
-        parser_eval, clean_pred = setup_sqnet_parser(
+        parser_eval, _, clean_pred = setup_sqnet_parser(
             args=args, purpose='test', split=args.data_split or 'test',
             )
 
@@ -152,6 +152,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
         model = torch.jit.script(model)
 
     model = model.cuda()
+
     if args.apex_amp:
         model = amp.initialize(model, opt_level='O1')
 
@@ -205,23 +206,24 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
         for i, probs in enumerate(digit_probs.T):
             pred_df[f'prob_{i}'] = probs
 
-    eval_dfs = {'full': pred_df,}
-    if args.eval_plots_omit_most_occ > 0:
-        vals, counts = np.unique(labels_clean, return_counts=True)
-        sort_occ = pd.DataFrame({'vals': vals, 'counts': counts}).sort_values(
-            'counts', ascending=False,
-            )['vals'].values
-        eval_dfs = {
-            **eval_dfs,
-            **{f'excluding {tuple(sort_occ[0:i])}': pred_df[~pred_df['label'].isin(sort_occ[:i])]
-               for i in range(1, 1 + args.eval_plots_omit_most_occ)}
-            }
-        eval_dfs = {k: v for k, v in eval_dfs.items() if len(v) > 0}
-
     os.makedirs(output_dir, exist_ok=False)
     print(f'Writing output to "{output_dir}".')
 
     pred_df.to_csv(os.path.join(output_dir, 'preds.csv'), index=False)
+
+    if args.plots is not None and 'cov-acc' in args.plot or 'cer-acc' in args.plots:
+        eval_dfs = {'full': pred_df,}
+        if args.eval_plots_omit_most_occ > 0:
+            vals, counts = np.unique(labels_clean, return_counts=True)
+            sort_occ = pd.DataFrame({'vals': vals, 'counts': counts}).sort_values(
+                'counts', ascending=False,
+                )['vals'].values
+            eval_dfs = {
+                **eval_dfs,
+                **{f'excluding {tuple(sort_occ[0:i])}': pred_df[~pred_df['label'].isin(sort_occ[:i])]
+                   for i in range(1, 1 + args.eval_plots_omit_most_occ)}
+                }
+            eval_dfs = {k: v for k, v in eval_dfs.items() if len(v) > 0}
 
     if args.plots is not None and 'cov-acc' in args.plots:
         multiple_coverage_acc_plot(
