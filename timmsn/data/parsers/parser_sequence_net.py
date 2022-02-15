@@ -209,7 +209,13 @@ def _setup_sqnet_predict_parser(data_info: dict, filetypes=('jpg', 'png')):
     return parser_predict
 
 
-def _locate_data(data_dir: str, split: str, dataset: str) -> dict: # TODO add at least handling of the nested folder structure + handling where image folders also in train/test split. Also, try to make easy to extend.
+def _locate_data(
+        data_dir: str,
+        split: str,
+        dataset: str or list,
+        structure: str,
+        cells_subset: list = None,
+        ) -> dict:
     if isinstance(dataset, str):
         assert dataset != ''
         dataset = [dataset]
@@ -218,14 +224,30 @@ def _locate_data(data_dir: str, split: str, dataset: str) -> dict: # TODO add at
     cells_images_long = []
 
     for _dataset in dataset:
-        root_labels = os.path.join(data_dir, _dataset, 'labels', split)
+        if structure == 'separate':
+            root_labels = os.path.join(data_dir, _dataset, 'labels', split)
+        elif structure == 'nested':
+            if split == 'train':
+                root_labels = os.path.join(data_dir, _dataset, 'labels')
+            else:
+                root_labels = os.path.join(data_dir, _dataset, 'labels', 'test')
+        else:
+            raise ValueError(f'structure {structure} not supported')
+
         root_images = os.path.join(data_dir, _dataset, 'minipics')
 
-        cells_labels = os.listdir(root_labels)
-        cells_images = os.listdir(root_images)
+        cells_labels = sorted(os.listdir(root_labels))
+        cells_images = set(os.listdir(root_images))
 
-        cells = [y for x, y in zip(cells_labels, cells_images) if x[:len(y)] == y]
-        assert len(cells) == len(cells_labels) == len(cells_images)
+        cells = [os.path.splitext(x)[0] for x in cells_labels]
+        assert set(cells).issubset(cells_images)
+
+        if cells_subset is not None:
+            cells_subset = set(cells_subset)
+            assert cells_subset.issubset(set(cells)), f'requested "{cells_subset}", "{cells}" available'
+            # cells = cells_subset not used to ensure same sorting regardless
+            # of order of args for --dataset-cells
+            cells = [x for x in cells if x in cells_subset]
 
         cells_labels_long.extend([os.path.join(root_labels, c) for c in cells])
         cells_images_long.extend([os.path.join(root_images, c) for c in cells])
@@ -233,6 +255,10 @@ def _locate_data(data_dir: str, split: str, dataset: str) -> dict: # TODO add at
     cell_long = list(zip(cells_labels_long, cells_images_long))
 
     return {'cells': cell_long, 'root_labels': '', 'root_images': ''}
+
+
+def _locate_predict_data():
+    raise NotImplementedError
 
 
 def setup_sqnet_parser(args, purpose: str, split: str = None):
@@ -285,15 +311,18 @@ def setup_sqnet_parser(args, purpose: str, split: str = None):
         if args.local_rank == 0:
             print(f'`--num-classes` not specified. Using formatter default: {num_classes}')
 
-    data_info.update(_locate_data(args.data_dir, split, args.dataset))
+    if split == 'predict':
+        data_info.update(_locate_predict_data()) # TODO
+    else: # split is either train or test
+        data_info.update(_locate_data(args.data_dir, split, args.dataset, args.dataset_structure))
 
     if purpose == 'train':
         data_info_test = data_info.copy()
-        data_info_test.update(_locate_data(args.data_dir, 'test', args.dataset))
+        data_info_test.update(_locate_data(args.data_dir, 'test', args.dataset, args.dataset_structure))
         return (*_setup_sqnet_train_eval_parsers(args, data_info, data_info_test), data_info['clean_pred'])
     if purpose == 'test':
-        return _setup_sqnet_test_parser(args, data_info), data_info['clean_pred']
+        return _setup_sqnet_test_parser(args, data_info), None, data_info['clean_pred']
     if purpose == 'predict':
-        return _setup_sqnet_predict_parser(data_info), data_info['clean_pred']
+        return _setup_sqnet_predict_parser(data_info), None, data_info['clean_pred']
 
     raise Exception
