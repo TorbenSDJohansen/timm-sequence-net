@@ -22,7 +22,7 @@ def _remove_labels_with_no_image(image_dir: str, labels: np.ndarray) -> np.ndarr
     image_files = os.listdir(image_dir)
 
     labels_dict = {labels[i, 0]: labels[i, 1] for i in range(len(labels))}
-    overlap = set(image_files).intersection(set(labels[:, 0]))
+    overlap = set(image_files).intersection(set(labels[:, 0])) # FIXME detect if duplicated in labels before this is done!! Method to keep track of how many dropped due to intersect reqr.
     labels_dict_pruned = {
         k: v for k, v in labels_dict.items() if k in overlap
         }
@@ -165,7 +165,7 @@ def prepare_fnames(cells: list, root_images: str, filetypes: str or tuple = None
         else:
             assert isinstance(element, str)
 
-    image_dirs = {c: ''.join((root_images, '/', c, '/')) for c in cells}
+    image_dirs = {c: os.path.join(root_images, c + '/') for c in cells}
     image_files = {c: os.listdir(imdir) for c, imdir in image_dirs.items()}
 
     if filetypes is not None:
