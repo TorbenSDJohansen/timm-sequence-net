@@ -334,15 +334,28 @@ def setup_sqnet_parser(args, purpose: str, split: str = None):
         if args.local_rank == 0:
             print(f'`--num-classes` not specified. Using formatter default: {num_classes}')
 
-    if args.local_rank == 0 and args.dataset_cells is not None:
-        if len(args.dataset_cells) > 10:
-            expr = f'{args.dataset_cells[:10]} ... {args.dataset_cells[10:]}'
-        else:
-            expr = f'{args.dataset_cells}'
-        print(f'Using only subset of cells {expr}.')
-
     if args.dataset_cells is not None:
         assert isinstance(args.dataset, str) or len(args.dataset) == 1, 'only one dataset allowed when using subset of cells'
+        if args.local_rank == 0:
+            if len(args.dataset_cells) > 10:
+                expr = f'{args.dataset_cells[:10]} ... {args.dataset_cells[10:]}'
+            else:
+                expr = f'{args.dataset_cells}'
+            print(f'Using only subset of cells {expr}.')
+
+    if purpose == 'train' and args.dataset_cells_eval is not None:
+        assert isinstance(args.dataset, str) or len(args.dataset) == 1, 'only one dataset allowed when using subset of cells for eval while training'
+        if args.local_rank == 0:
+            if len(args.dataset_cells) > 10:
+                expr = f'{args.dataset_cells_eval[:10]} ... {args.dataset_cells_eval[10:]}'
+            else:
+                expr = f'{args.dataset_cells_eval}'
+            print(f'Using only subset of cells {expr} for eval during training.')
+
+    if purpose == 'train' and args.dataset_cells_eval is None and args.dataset_cells is not None:
+        args.dataset_cells_eval = args.dataset_cells
+        if args.local_rank == 0:
+            print('Requested subset of cells for train but not specified subset to use for eval: Using same subset as for train')
 
     if split == 'predict':
         data_info.update(_locate_predict_data(args.data_dir, args.dataset, args.dataset_cells))
@@ -351,7 +364,7 @@ def setup_sqnet_parser(args, purpose: str, split: str = None):
 
     if purpose == 'train':
         data_info_test = data_info.copy()
-        data_info_test.update(_locate_data(args.data_dir, 'test', args.dataset, args.dataset_structure, args.dataset_cells))
+        data_info_test.update(_locate_data(args.data_dir, 'test', args.dataset, args.dataset_structure, args.dataset_cells_eval))
         return (*_setup_sqnet_train_eval_parsers(args, data_info, data_info_test), data_info['clean_pred'])
     if purpose == 'test':
         return _setup_sqnet_test_parser(args, data_info), None, data_info['clean_pred']
