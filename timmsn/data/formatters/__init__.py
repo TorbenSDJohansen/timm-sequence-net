@@ -12,5 +12,5 @@ from .numberseq import NumSeqFormatter
 
 from .factory import create_formatter
 from .registry import (
-    is_formatter, formatter_entrypoint, list_formatters,
+    is_formatter, formatter_entrypoint, list_formatters, register_formatter,
     )

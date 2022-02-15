@@ -257,8 +257,29 @@ def _locate_data(
     return {'cells': cell_long, 'root_labels': '', 'root_images': ''}
 
 
-def _locate_predict_data():
-    raise NotImplementedError
+def _locate_predict_data(
+        data_dir: str,
+        dataset: str or list,
+        cells_subset: list = None,
+        ) -> dict:
+    if isinstance(dataset, str):
+        assert dataset != ''
+        dataset = [dataset]
+
+    cells_long = []
+
+    for _dataset in dataset:
+        root_images = os.path.join(data_dir, _dataset, 'minipics')
+        cells = sorted(os.listdir(root_images))
+
+        if cells_subset is not None:
+            cells_subset = set(cells_subset)
+            assert cells_subset.issubset(set(cells)), f'requested "{cells_subset}", "{cells}" available'
+            cells = [x for x in cells if x in cells_subset]
+
+        cells_long.extend([os.path.join(root_images, c) for c in cells])
+
+    return {'cells': cells_long, 'root_images': ''}
 
 
 def setup_sqnet_parser(args, purpose: str, split: str = None):
@@ -287,8 +308,10 @@ def setup_sqnet_parser(args, purpose: str, split: str = None):
 
     Returns
     -------
-    parser(s) : Instance of ParserSequenceNet (possible two instances)
-        The parser(s) for creating the dataset loader(s).
+    parser : Instance of ParserSequenceNet
+        The parser for creating the dataset loader.
+    optional second parser : Instance of ParserSequenceNet or None
+        The optional second parser (used when training) or None.
     clean_pred : FunctionType
         Function to map formatted labels back to original format.
 
@@ -311,14 +334,24 @@ def setup_sqnet_parser(args, purpose: str, split: str = None):
         if args.local_rank == 0:
             print(f'`--num-classes` not specified. Using formatter default: {num_classes}')
 
+    if args.local_rank == 0 and args.dataset_cells is not None:
+        if len(args.dataset_cells) > 10:
+            expr = f'{args.dataset_cells[:10]} ... {args.dataset_cells[10:]}'
+        else:
+            expr = f'{args.dataset_cells}'
+        print(f'Using only subset of cells {expr}.')
+
+    if args.dataset_cells is not None:
+        assert isinstance(args.dataset, str) or len(args.dataset) == 1, 'only one dataset allowed when using subset of cells'
+
     if split == 'predict':
-        data_info.update(_locate_predict_data()) # TODO
-    else: # split is either train or test
-        data_info.update(_locate_data(args.data_dir, split, args.dataset, args.dataset_structure))
+        data_info.update(_locate_predict_data(args.data_dir, args.dataset, args.dataset_cells))
+    else: # split is either train or test here
+        data_info.update(_locate_data(args.data_dir, split, args.dataset, args.dataset_structure, args.dataset_cells))
 
     if purpose == 'train':
         data_info_test = data_info.copy()
-        data_info_test.update(_locate_data(args.data_dir, 'test', args.dataset, args.dataset_structure))
+        data_info_test.update(_locate_data(args.data_dir, 'test', args.dataset, args.dataset_structure, args.dataset_cells))
         return (*_setup_sqnet_train_eval_parsers(args, data_info, data_info_test), data_info['clean_pred'])
     if purpose == 'test':
         return _setup_sqnet_test_parser(args, data_info), None, data_info['clean_pred']
