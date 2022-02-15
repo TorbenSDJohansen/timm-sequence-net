@@ -337,7 +337,7 @@ def predict_sequence_v2( # pylint: disable=R0913, R0914
         files = loader.dataset.parser.samples[:, 0]
 
     for batch_idx, (image, target) in enumerate(loader, start=1):
-        if batch_idx % 10 == 0:
+        if batch_idx % 10 == 0 or batch_idx == 1:
             print(f'Predicting on batch {batch_idx} of {len(loader)}.')
 
         if no_prefetcher:
