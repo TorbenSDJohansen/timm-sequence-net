@@ -18,6 +18,11 @@ from timm.data.parsers.parser import Parser
 from timmsn.data.formatters import create_formatter
 from timmsn.utils import prepare_labels, prepare_fnames
 
+try:
+    import bdatasets
+except ImportError:
+    bdatasets = None
+
 
 def split_sample(labels: np.ndarray, val_size: int or float, seed: int = 1) -> tuple:
     ''' Split based on integer or float. '''
@@ -287,8 +292,7 @@ def setup_sqnet_parser(args, purpose: str, split: str = None):
     Set up sqnet-style parser(s) - two in the case of training, where an eval
     parser is also returned.
 
-    Also set up formatter (both transform_label and clean_pred), relying on
-    `bdatasets`.
+    Also set up formatter.
 
     Parameters
     ----------
@@ -365,6 +369,105 @@ def setup_sqnet_parser(args, purpose: str, split: str = None):
     if purpose == 'train':
         data_info_test = data_info.copy()
         data_info_test.update(_locate_data(args.data_dir, 'test', args.dataset, args.dataset_structure, args.dataset_cells_eval))
+        return (*_setup_sqnet_train_eval_parsers(args, data_info, data_info_test), data_info['clean_pred'])
+    if purpose == 'test':
+        return _setup_sqnet_test_parser(args, data_info), None, data_info['clean_pred']
+    if purpose == 'predict':
+        return _setup_sqnet_predict_parser(data_info), None, data_info['clean_pred']
+
+    raise Exception
+
+
+def _setup_bdatasets_formatter(args):
+    kwargs = {}
+
+    if args.formatter_kwargs is not None:
+        if args.local_rank == 0:
+            print(f'Formatter kwargs provided: {args.formatter_kwargs}.')
+
+        for kwarg in args.formatter_kwargs.split(':'):
+            key, val = ''.join([x for x in kwarg if x != ' ']).lower().split('=')
+
+            assert key not in kwargs.keys()
+            kwargs[key] = val
+
+        if args.local_rank == 0:
+            print(f'Formatted formatter kwargs: {kwargs}.')
+
+    formatter = bdatasets.formatters.create_formatter(
+        args.formatter, **kwargs,
+        )
+
+    return formatter.transform_label, formatter.clean_pred, formatter.num_classes
+
+
+def setup_bdatasets_parser(args, purpose: str, split: str = None):
+    """
+    Set up `bdatasets` parser(s) - two in the case of training, where an eval
+    parser is also returned.
+
+    Also set up formatter (both transform_label and clean_pred). If not
+    provided as argument, use default from dataset.
+
+    Parameters
+    ----------
+    args : Namespace
+        Namespace with settings arg argparse.
+    purpose : str
+        The purpuse of the parser(s), one of train, test, predict.
+    mode : str, optional
+        The `bdataset` split, one of train, test, predict. This adds the option
+        to, e.g., test on the train dataset. The default is None, in which case
+        purpose is used.
+
+    Raises
+    ------
+    Exception
+        Make pylint happy - should never get to this point.
+
+    Returns
+    -------
+    parser : Instance of ParserSequenceNet
+        The parser for creating the dataset loader.
+    optional second parser : Instance of ParserSequenceNet or None
+        The optional second parser (used when training) or None.
+    clean_pred : FunctionType
+        Function to map formatted labels back to original format.
+
+    """
+    dataset = args.dataset[10:]
+    split = purpose if split is None else split
+
+    assert bdatasets is not None, '`bdatasets` not installed!'
+    assert {purpose, split}.issubset({'train', 'test', 'predict'})
+    assert not (purpose != 'predict' and split == 'predict'), f'cannot use predict dataset without labels to {purpose}'
+    assert dataset in bdatasets.list_datasets(), f'requested non-existent dataset "{dataset}". Available: {bdatasets.list_datasets()}'
+
+    if args.local_rank == 0:
+        print(f'Setting up `bdataset` dataset "{dataset}". Split: "{split}".')
+
+    if 'datadir' in bdatasets.create_dataset.__code__.co_varnames:
+        data_info = bdatasets.create_dataset(dataset, split, args.data_dir)
+    else: # backwards compatibility to old versions
+        data_info = bdatasets.create_dataset(dataset, split)
+
+    if args.formatter is not None:
+        data_info['transform_label'], data_info['clean_pred'], num_classes = _setup_bdatasets_formatter(args)
+    else:
+        if args.local_rank == 0:
+            print('`--formatter` not specified. Using dataset default.')
+        num_classes = data_info['num_classes']
+
+    if args.num_classes is None:
+        args.num_classes = num_classes
+        if args.local_rank == 0:
+            print(f'`--num-classes` not specified. Using formatter or dataset default: {num_classes}')
+
+    if purpose == 'train':
+        if 'datadir' in bdatasets.create_dataset.__code__.co_varnames:
+            data_info_test = bdatasets.create_dataset(dataset, 'test', args.data_dir)
+        else: # backwards compatibility to old versions
+            data_info_test = bdatasets.create_dataset(dataset, 'test')
         return (*_setup_sqnet_train_eval_parsers(args, data_info, data_info_test), data_info['clean_pred'])
     if purpose == 'test':
         return _setup_sqnet_test_parser(args, data_info), None, data_info['clean_pred']

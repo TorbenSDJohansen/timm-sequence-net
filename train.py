@@ -57,11 +57,10 @@ from timmsn.loss import (
 from timmsn.utils import sequence_accuracy, initial_log
 from timmsn.models import create_model
 from timmsn.data import create_loader
-from timmsn.data.parsers import setup_sqnet_parser
+from timmsn.data.parsers import setup_sqnet_parser, setup_bdatasets_parser
 
 # other imports
 from argparser import construct_parser
-from setup_custom_parsers import setup_bdatasets_parser
 
 try:
     from apex import amp

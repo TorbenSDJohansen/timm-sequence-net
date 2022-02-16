@@ -8,4 +8,5 @@ from .parser_sequence_net import (
     ParserSequenceNet,
     ParserSequenceNetPredict,
     setup_sqnet_parser,
+    setup_bdatasets_parser,
     )
