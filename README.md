@@ -108,10 +108,10 @@ If you want to cite this repository, you can use the BibTeX below.
 ### BibTeX
 
 ```bibtex
-@misc{tsdj2021timmsn,
+@misc{tsdj2022timmsn,
   author = {Torben Skov Dyg Johansen},
   title = {timm-sequence-net},
-  year = {2021},
+  year = {2022},
   publisher = {GitHub},
   journal = {GitHub repository},
   howpublished = {\url{https://github.com/TorbenSDJohansen/timm-sequence-net}}
