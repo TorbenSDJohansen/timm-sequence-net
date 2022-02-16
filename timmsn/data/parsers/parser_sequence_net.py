@@ -446,10 +446,7 @@ def setup_bdatasets_parser(args, purpose: str, split: str = None):
     if args.local_rank == 0:
         print(f'Setting up `bdataset` dataset "{dataset}". Split: "{split}".')
 
-    if 'datadir' in bdatasets.create_dataset.__code__.co_varnames:
-        data_info = bdatasets.create_dataset(dataset, split, args.data_dir)
-    else: # backwards compatibility to old versions
-        data_info = bdatasets.create_dataset(dataset, split)
+    data_info = bdatasets.create_dataset(dataset, split, args.data_dir)
 
     if args.formatter is not None:
         data_info['transform_label'], data_info['clean_pred'], num_classes = _setup_bdatasets_formatter(args)
@@ -464,10 +461,7 @@ def setup_bdatasets_parser(args, purpose: str, split: str = None):
             print(f'`--num-classes` not specified. Using formatter or dataset default: {num_classes}')
 
     if purpose == 'train':
-        if 'datadir' in bdatasets.create_dataset.__code__.co_varnames:
-            data_info_test = bdatasets.create_dataset(dataset, 'test', args.data_dir)
-        else: # backwards compatibility to old versions
-            data_info_test = bdatasets.create_dataset(dataset, 'test')
+        data_info_test = bdatasets.create_dataset(dataset, 'test')
         return (*_setup_sqnet_train_eval_parsers(args, data_info, data_info_test), data_info['clean_pred'])
     if purpose == 'test':
         return _setup_sqnet_test_parser(args, data_info), None, data_info['clean_pred']
