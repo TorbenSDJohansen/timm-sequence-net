@@ -43,7 +43,7 @@ pip install path/to/timm-sequence-net
 Note that `timmsn` is particularly useful with `bdatasets`.
 To install it, use the following code:
 ```
-pip install -e .
+pip install path/to/bdatasets
 ```
 
 ## TODO
