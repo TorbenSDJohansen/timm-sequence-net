@@ -26,7 +26,6 @@ gp: fast
 hflip: 0.0
 jsd: false
 local_rank: 0
-log_interval: 50
 lr: 0.5
 lr_cycle_limit: 1
 lr_cycle_mul: 1.0
@@ -53,9 +52,7 @@ num_classes: null
 opt: sgd
 opt_betas: null
 opt_eps: 0.001
-pin_mem: false
 pretrained: true
-ratio: null
 recount: 3
 recovery_interval: 0
 remode: pixel
@@ -64,7 +61,6 @@ resize_method: Resize
 resize_pad: null
 resplit: false
 save_images: false
-scale: null
 sched: cosine
 seed: 42
 sequence_model: true
