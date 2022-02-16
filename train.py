@@ -570,7 +570,7 @@ def train_one_epoch( # pylint: disable=R0913, R0914, R0912, R0915, C0116
                     '({batch_time.avg:.3f}s, {rate_avg:>7.2f}/s)  '
                     'LR: {lr:.3e}  '
                     'Data: {data_time.val:.3f} ({data_time.avg:.3f})'.format(
-                        epoch + 1,
+                        epoch,
                         batch_idx, last_idx,
                         100. * batch_idx / last_idx,
                         loss=losses_m,
