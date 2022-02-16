@@ -67,7 +67,7 @@ def main():
         print('WARNING: Predicting without any checkpoint to load model from.')
     else:
         # If checkpoint, no sense in first loading pretrained weights and then
-        # overriding with resume checkpoint.
+        # overwriting with resume checkpoint.
         args.pretrained = False
 
     if len(args.dataset) == 1:
@@ -77,7 +77,7 @@ def main():
     if isinstance(args.dataset, str) and args.dataset.startswith('bdatasets.'):
         assert args.sequence_model, 'bdatasets are for sequences'
         parser_predict, _, clean_pred = setup_bdatasets_parser(
-            args=args, purpose='predict', split=args.bdatasets_split or 'predict',
+            args=args, purpose='predict', split=args.data_split or 'predict',
             )
     elif args.formatter is not None:
         assert args.sequence_model

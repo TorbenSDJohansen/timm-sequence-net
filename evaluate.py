@@ -87,7 +87,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     if isinstance(args.dataset, str) and args.dataset.startswith('bdatasets.'):
         assert args.sequence_model, 'bdatasets are for sequences'
         parser_eval, _, clean_pred = setup_bdatasets_parser(
-            args=args, purpose='test', split=args.bdatasets_split or 'test',
+            args=args, purpose='test', split=args.data_split or 'test',
             )
     elif args.formatter is not None:
         assert args.sequence_model

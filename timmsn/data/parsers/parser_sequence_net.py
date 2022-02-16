@@ -249,7 +249,7 @@ def _locate_data(
             else:
                 root_labels = os.path.join(data_dir, _dataset, 'labels', 'test')
         else:
-            raise ValueError(f'structure {structure} not supported')
+            raise ValueError(f'dataset structure {structure} not supported')
 
         root_images = os.path.join(data_dir, _dataset, 'minipics')
 
