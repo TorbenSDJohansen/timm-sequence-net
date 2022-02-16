@@ -15,7 +15,7 @@ from sklearn.model_selection import train_test_split
 
 from timm.data.parsers.parser import Parser
 
-from timmsn.data.formatters import create_formatter
+from timmsn.data.formatters import create_formatter, list_formatters
 from timmsn.utils import prepare_labels, prepare_fnames
 
 try:
@@ -144,9 +144,21 @@ def _setup_formatter(args):
         if args.local_rank == 0:
             print(f'Formatted formatter kwargs: {kwargs}.')
 
-    formatter = create_formatter(
-        args.formatter, **kwargs,
-        )
+    if args.formatter in list_formatters():
+        formatter = create_formatter(
+            args.formatter, **kwargs,
+            )
+    else:
+        if bdatasets is not None and args.formatter in bdatasets.formatters.list_formatters():
+            formatter = bdatasets.formatters.create_formatter(
+                args.formatter, **kwargs,
+                )
+            if args.local_rank == 0:
+                print(f'Requested formatter {args.formatter} not in list of available formatters {list_formatters()}, but `bdatasets` is installed and has formatter of matching name; using the formatter from bdatasets.')
+        else:
+            if args.local_rank == 0:
+                print(f'Requested formatter {args.formatter} not in list of available formatters {list_formatters()}.')
+            raise ValueError(f'{args.formatter} not in list of available formatters {list_formatters()}.')
 
     return formatter.transform_label, formatter.clean_pred, formatter.num_classes
 
