@@ -232,22 +232,29 @@ def _locate_data(
         dataset: str or list,
         structure: str,
         cells_subset: list = None,
+        labels_subdir: str or list = '',
         ) -> dict:
     if isinstance(dataset, str):
         assert dataset != ''
         dataset = [dataset]
 
+    if isinstance(labels_subdir, str):
+        if labels_subdir == '':
+            labels_subdir = [labels_subdir] * len(dataset)
+        else:
+            labels_subdir = [labels_subdir]
+
+    assert len(labels_subdir) == len(dataset)
+
     cells_labels_long = []
     cells_images_long = []
 
-    for _dataset in dataset:
+    for _dataset, _labels_subdir in zip(dataset, labels_subdir):
         if structure == 'separate':
-            root_labels = os.path.join(data_dir, _dataset, 'labels', split)
+            root_labels = os.path.join(data_dir, _dataset, 'labels', _labels_subdir, split)
         elif structure == 'nested':
-            if split == 'train':
-                root_labels = os.path.join(data_dir, _dataset, 'labels')
-            else:
-                root_labels = os.path.join(data_dir, _dataset, 'labels', 'test')
+            _subdir = 'test' if split == 'test' else ''
+            root_labels = os.path.join(data_dir, _dataset, 'labels', _labels_subdir, _subdir)
         else:
             raise ValueError(f'dataset structure {structure} not supported')
 
@@ -257,7 +264,6 @@ def _locate_data(
         cells_images = set(os.listdir(root_images))
 
         cells = [os.path.splitext(x)[0] for x in cells_labels]
-        assert set(cells).issubset(cells_images)
 
         if cells_subset is not None:
             cells_subset = set(cells_subset)
@@ -265,6 +271,8 @@ def _locate_data(
             # cells = cells_subset not used to ensure same sorting regardless
             # of order of args for --dataset-cells
             cells = [x for x in cells if x in cells_subset]
+
+        assert set(cells).issubset(cells_images), set(cells) - cells_images
 
         cells_labels_long.extend([os.path.join(root_labels, c) for c in cells])
         cells_images_long.extend([os.path.join(root_images, c) for c in cells])
@@ -290,9 +298,8 @@ def _locate_predict_data(
         cells = sorted(os.listdir(root_images))
 
         if cells_subset is not None:
-            cells_subset = set(cells_subset)
-            assert cells_subset.issubset(set(cells)), f'requested "{cells_subset}", "{cells}" available'
-            cells = [x for x in cells if x in cells_subset]
+            assert set(cells_subset).issubset(set(cells)), f'Requested "{cells_subset}".\n Available: "{cells}"'
+            cells = [x for x in cells if x in set(cells_subset)]
 
         cells_long.extend([os.path.join(root_images, c) for c in cells])
 
@@ -304,7 +311,7 @@ def _check_dataset_cells(args, purpose: str):
         assert isinstance(args.dataset, str) or len(args.dataset) == 1, 'only one dataset allowed when using subset of cells'
         if args.local_rank == 0:
             if len(args.dataset_cells) > 10:
-                expr = f'{args.dataset_cells[:10]} ... {args.dataset_cells[10:]}'
+                expr = f'{args.dataset_cells[:10]} ... {args.dataset_cells[-10:]}'
             else:
                 expr = f'{args.dataset_cells}'
             print(f'Using only subset of cells {expr}.')
@@ -380,11 +387,12 @@ def setup_sqnet_parser(args, purpose: str, split: str = None):
     if split == 'predict':
         data_info.update(_locate_predict_data(args.data_dir, args.dataset, args.dataset_cells))
     else: # split is either train or test here
-        data_info.update(_locate_data(args.data_dir, split, args.dataset, args.dataset_structure, args.dataset_cells))
+        data_info.update(_locate_data(args.data_dir, split, args.dataset, args.dataset_structure, args.dataset_cells, args.labels_subdir))
 
     if purpose == 'train':
         data_info_test = data_info.copy()
-        data_info_test.update(_locate_data(args.data_dir, 'test', args.dataset, args.dataset_structure, args.dataset_cells_eval))
+        if args.evalset == 'test':
+            data_info_test.update(_locate_data(args.data_dir, 'test', args.dataset, args.dataset_structure, args.dataset_cells_eval, args.labels_subdir))
         return (*_setup_sqnet_train_eval_parsers(args, data_info, data_info_test), data_info['clean_pred'])
     if purpose == 'test':
         return _setup_sqnet_test_parser(args, data_info), None, data_info['clean_pred']
