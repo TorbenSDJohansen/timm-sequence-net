@@ -14,7 +14,7 @@ import pandas as pd
 from matplotlib import pyplot as plt
 
 
-def _plot(metrics, runs, data, skip_first):
+def _plot(metrics, runs, data, skip_first, up_to):
     for metric in metrics:
         minval = maxval = None
         for run in runs:
@@ -35,7 +35,10 @@ def _plot(metrics, runs, data, skip_first):
                 )
 
         plt.xlabel('Epoch')
-        plt.xlim(skip_first)
+        if up_to is not None:
+            plt.xlim(skip_first, up_to)
+        else:
+            plt.xlim(skip_first)
         plt.ylabel(' '.join((metric.title().split('_'))))
         plt.ylim(minval * 0.99, maxval * 1.01)
         plt.grid()
@@ -63,6 +66,7 @@ def plot(
         metrics=None,
         exclude=None,
         skip_first: int or None = 10,
+        up_to: int = None,
         smoothing: float or int or None = 0.6,
         include=None,
         ):
@@ -104,7 +108,7 @@ def plot(
             metrics_smoothed.append(metric_smoothed)
         metrics.extend(metrics_smoothed)
 
-    _plot(metrics, runs, data, skip_first)
+    _plot(metrics, runs, data, skip_first, up_to)
 
     appended = pd.concat(data.values())
     acc_metric = 'eval_top1' if 'top1' in metrics else 'eval_SeqAcc'
