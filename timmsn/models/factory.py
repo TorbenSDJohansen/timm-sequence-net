@@ -10,12 +10,10 @@ import torch
 
 from torch import nn
 
-from timm.models import load_checkpoint
-
 from timm.models import create_model as timm_create_model
-
 from timm.models.layers import SelectAdaptivePool2d
 
+from .helpers import load_checkpoint
 from .layers import SequenceEstimator
 
 
@@ -170,6 +168,6 @@ def create_model(
             model = SequenceNetV2(model, kwargs['global_pool'], classifier, num_classes)
 
     if checkpoint_path:
-        load_checkpoint(model, checkpoint_path)
+        load_checkpoint(model, checkpoint_path, to_drop=kwargs['drop_modules'])
 
     return model
