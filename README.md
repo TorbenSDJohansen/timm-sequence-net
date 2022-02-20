@@ -48,17 +48,13 @@ pip install path/to/bdatasets
 
 ## TODO
 
-- [x] Prediction/Inference: Need to grab part of the PredictDataset code.
-- [ ] Integrate formatters in timmsn.data.formatters
 - [ ] Models: Proper integration is not trivial, as just changing the last layer to, e.g., SequenceEstimator is likely not optimal for all models: Probably not good for ViTs, that might require class token for each sequence element.
 - [ ] Augmentation: Several data augmentation techniques/regularizations need to be changed, such as MixUp. These can potentially be changed, i.e. MixUp seperately for each element of sequence.
-- [ ] Structuring: Consider moving a lot of argparse, setup, etc. code to somewhere - maybe even in `timmsn`. This also leaves train, test, etc. script more similar to PyTorch Image Models.
 - [ ] Parsers: Allow for .csv or similar, where one column of each element in sequence, as labels.
 - [ ] Experiments with initial transform as ResizePad, or other method to handle images of very different aspect ratios.
 - [ ] Results for comparing/benchmarking models. Maybe suite of (b)datasets.
 - [ ] Some way of making configs easily - maybe GUI for making those.
-- [ ] Transfer learning from our datasets. Idea: Add new models with `timm` model registry, and then point to our weights. But maybe also simpler option, not relying on adding model to repository. Check if '--initial-checkpoint' can serve this purpose.
-- [ ] Avoid double-loading weights when using pretrained and then overriding by checkpoint.
+- [ ] Transfer learning from our datasets. Idea: Add new models with `timm` model registry, and then point to our weights.
 - [ ] Improve example cfgs, for example add the initial logging of images part.
 - [ ] Change raw links to prettier format.
 - [ ] Have --checkpoint serve as --resume when training if --resume not specified.
