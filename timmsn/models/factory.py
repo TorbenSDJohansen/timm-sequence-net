@@ -143,6 +143,7 @@ def create_model(
         scriptable=None,
         exportable=None,
         no_jit=None,
+        drop_modules=None,
         **kwargs,
     ):
     num_classes = kwargs['num_classes'] if 'num_classes' in kwargs else None
@@ -168,9 +169,6 @@ def create_model(
             model = SequenceNetV2(model, kwargs['global_pool'], classifier, num_classes)
 
     if checkpoint_path:
-        if 'drop_modules' in kwargs:
-            load_checkpoint(model, checkpoint_path, to_drop=kwargs['drop_modules'])
-        else:
-            load_checkpoint(model, checkpoint_path)
+        load_checkpoint(model, checkpoint_path, to_drop=drop_modules)
 
     return model
