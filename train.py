@@ -22,8 +22,6 @@ from torch.nn.parallel import DistributedDataParallel as NativeDDP
 from timm.data import (
     create_dataset,
     resolve_data_config,
-    Mixup,
-    FastCollateMixup,
     AugMixDataset,
     )
 from timm.models import (
@@ -52,11 +50,13 @@ from timm.scheduler import create_scheduler
 
 # timmsn imports
 from timmsn.loss import (
-    SequenceCrossEntropy, LabelSmoothingSequenceCrossEntropy,
+    SequenceCrossEntropy,
+    LabelSmoothingSequenceCrossEntropy,
+    SoftTargetSequenceCrossEntropy,
     )
 from timmsn.utils import sequence_accuracy, initial_log
 from timmsn.models import create_model
-from timmsn.data import create_loader
+from timmsn.data import create_loader, Mixup, FastCollateMixup
 from timmsn.data.parsers import setup_sqnet_parser, setup_bdatasets_parser
 
 # other imports
@@ -327,7 +327,6 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     mixup_fn = None
     mixup_active = args.mixup > 0 or args.cutmix > 0. or args.cutmix_minmax is not None
     if mixup_active:
-        assert not args.sequence_model, 'mixup/cutmix not generalized to sequence models yet'
         mixup_args = dict(
             mixup_alpha=args.mixup, cutmix_alpha=args.cutmix, cutmix_minmax=args.cutmix_minmax,
             prob=args.mixup_prob, switch_prob=args.mixup_switch_prob, mode=args.mixup_mode,
@@ -393,7 +392,9 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
     # setup loss function
     if args.sequence_model:
-        if args.smoothing:
+        if mixup_active:
+            train_loss_fn = SoftTargetSequenceCrossEntropy().cuda()
+        elif args.smoothing:
             train_loss_fn = LabelSmoothingSequenceCrossEntropy(args.smoothing, args.sequence_model).cuda()
         else:
             train_loss_fn = SequenceCrossEntropy().cuda()

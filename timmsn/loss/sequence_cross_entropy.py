@@ -84,6 +84,22 @@ class LabelSmoothingSequenceCrossEntropy(torch.nn.Module):
         return self._forward_ind(yhat, y)
 
 
+class SoftTargetSequenceCrossEntropy(nn.Module):
+    def __init__(self):
+        super().__init__()
+
+    def _forward_ind(self, yhat: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        loss = torch.sum(-target * F.log_softmax(yhat, dim=-1), dim=-1)
+
+        return loss.mean()
+
+    def forward(self, yhat: tuple, target: torch.Tensor) -> torch.Tensor:
+        k = len(yhat) # need for seq. len. norm. similar to other losses
+        yhat_flat = torch.cat(yhat, axis=1)
+
+        return self._forward_ind(yhat_flat, target) / k
+
+
 def _test():
     # batch size 2, sequence lenght 2, first element 3 options, second element two options
     target = torch.Tensor([(0, 1), (2, 0)]).long()
@@ -97,7 +113,7 @@ def _test():
             [-2, 10],
             ])
         )
-    
+
     target = torch.Tensor([(0, 1)]).long()
     output = (
         torch.Tensor([

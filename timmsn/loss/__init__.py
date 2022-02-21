@@ -7,5 +7,7 @@ Created on Thu Sep  2 13:46:21 2021
 
 
 from .sequence_cross_entropy import (
-    SequenceCrossEntropy, LabelSmoothingSequenceCrossEntropy,
+    SequenceCrossEntropy,
+    LabelSmoothingSequenceCrossEntropy,
+    SoftTargetSequenceCrossEntropy,
     )
