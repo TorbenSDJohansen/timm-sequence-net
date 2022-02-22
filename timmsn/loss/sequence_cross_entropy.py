@@ -1,14 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-Created on Fri Aug 20 16:08:07 2021
-
 @author: sa-tsdj
 """
 
 
 import torch
-import torch.nn as nn
-import torch.nn.functional as F
+
+from torch import nn
+from torch.nn import functional as F
 
 
 def sequence_loss(yhat, y): # pylint: disable=C0103, C0116
@@ -23,7 +22,7 @@ class SequenceCrossEntropy(nn.Module):
     class.
     '''
     def __init__(self):
-        super(SequenceCrossEntropy, self).__init__()
+        super().__init__()
         self.cross_entropy = nn.CrossEntropyLoss()
 
     def forward(self, x, target): # pylint: disable=C0103, C0116
@@ -85,17 +84,32 @@ class LabelSmoothingSequenceCrossEntropy(torch.nn.Module):
 
 
 class SoftTargetSequenceCrossEntropy(nn.Module):
-    def __init__(self):
-        super().__init__()
+    ''' Soft target cross entropy on sequence predictions.
 
-    def _forward_ind(self, yhat: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-        loss = torch.sum(-target * F.log_softmax(yhat, dim=-1), dim=-1)
+    Implemented as Module, i.e. the loss is the __call__ of an instance of the
+    class.
+
+    Works by casting tuple of predictions to matrix: If num_classes == [2, 4],
+    this matrix will have shapp [BATCH_SIZE, 2 + 4].
+
+    The target will already have similar structure as a result of cutmix/mixup
+    implementation.
+
+    Then calculate loss using standard soft target cross entropy, imagining
+    there are, in the current example, 2 + 4 classes.
+
+    Finally scale (divide) by number of element in sequence, to match impl. of
+    other losses.
+    '''
+    @staticmethod
+    def _forward_ind(yhat: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        loss = torch.sum(-target * F.log_softmax(yhat, dim=-1), dim=-1) # pylint: disable=E1101
 
         return loss.mean()
 
     def forward(self, yhat: tuple, target: torch.Tensor) -> torch.Tensor:
         k = len(yhat) # need for seq. len. norm. similar to other losses
-        yhat_flat = torch.cat(yhat, axis=1)
+        yhat_flat = torch.cat(yhat, axis=1) # pylint: disable=E1101
 
         return self._forward_ind(yhat_flat, target) / k
 
