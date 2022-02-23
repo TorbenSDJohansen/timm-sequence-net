@@ -29,7 +29,7 @@ git clone https://github.com/TorbenSDJohansen/timm-sequence-net
 
 Then prepare an environment (here using conda and the name `timmsn`):
 ```
-conda create -n timmsn numpy pandas pillow scikit-learn tensorboard opencv matplotlib
+conda create -n timmsn numpy pandas pillow scikit-learn tensorboard opencv matplotlib pyyaml
 conda activate timmsn
 conda install pytorch=1.9 torchvision=0.10 torchaudio cudatoolkit=10.2 -c pytorch
 pip install imutils timm
@@ -62,6 +62,7 @@ pip install path/to/bdatasets
 - [ ] (Maybe) Some of way controlling training length and potentially length of warmup by specifying number of steps. Not too difficult to do approximately, provided OK to use this only to implicitly control current epochs args. This is useful if using, e.g., fixed 10k steps TL settings.
 - [ ] Make use of the args.yaml file in experiment folder for easily resuming training, evaluating, etc.
 - [ ] Requirements file for installation.
+- [ ] Consider if imutils is truly needed or can be removed. Believe only used in MontageMaker.
 
 ## Train, Evaluation, Prediction Scripts
 This repository also includes scripts for training models, evaluating models, and using models for prediction.
