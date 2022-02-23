@@ -180,6 +180,9 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
         pin_memory=args.pin_mem,
         tf_preprocessing=args.tf_preprocessing)
 
+    # TODO add initial-log here. Need to rewrite function to work when only one
+    # loader available.
+
     model.eval()
 
     preds, seq_prob, files, labels, digit_probs = predict_sequence_v2(

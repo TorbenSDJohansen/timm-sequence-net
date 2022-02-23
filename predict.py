@@ -153,6 +153,9 @@ def main():
         num_workers=args.workers,
         crop_pct=1.0 if test_time_pool else config['crop_pct'])
 
+    # TODO add initial-log here. Need to rewrite function to work when only one
+    # loader available and when labels are not available (i.e., omit montage).
+
     model.eval()
 
     preds, seq_prob, files, _, digit_probs = predict_sequence_v2(
