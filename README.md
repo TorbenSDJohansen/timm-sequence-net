@@ -49,19 +49,13 @@ pip install path/to/bdatasets
 ## TODO
 
 - [ ] Models: Proper integration is not trivial, as just changing the last layer to, e.g., SequenceEstimator is likely not optimal for all models: Probably not good for ViTs, that might require class token for each sequence element.
-- [ ] Augmentation: Several data augmentation techniques/regularizations need to be changed, such as MixUp. These can potentially be changed, i.e. MixUp seperately for each element of sequence.
 - [ ] Parsers: Allow for .csv or similar, where one column of each element in sequence, as labels.
 - [ ] Experiments with initial transform as ResizePad, or other method to handle images of very different aspect ratios.
 - [ ] Results for comparing/benchmarking models. Maybe suite of (b)datasets.
-- [ ] Some way of making configs easily - maybe GUI for making those.
 - [ ] Transfer learning from our datasets. Idea: Add new models with `timm` model registry, and then point to our weights.
-- [ ] Improve example cfgs, for example add the initial logging of images part.
-- [ ] Change raw links to prettier format.
-- [ ] Have --checkpoint serve as --resume when training if --resume not specified.
 - [ ] Transfer learning experiments: Which learning rate, how many steps, disable weight decay, disable or lower other regularization, disable or lower augmentation? See EfficientNetV2 paper as starting point.
 - [ ] (Maybe) Some of way controlling training length and potentially length of warmup by specifying number of steps. Not too difficult to do approximately, provided OK to use this only to implicitly control current epochs args. This is useful if using, e.g., fixed 10k steps TL settings.
 - [ ] Make use of the args.yaml file in experiment folder for easily resuming training, evaluating, etc.
-- [ ] Requirements file for installation.
 - [ ] Consider if imutils is truly needed or can be removed. Believe only used in MontageMaker.
 
 ## Train, Evaluation, Prediction Scripts
