@@ -57,6 +57,7 @@ pip install path/to/bdatasets
 - [ ] (Maybe) Some of way controlling training length and potentially length of warmup by specifying number of steps. Not too difficult to do approximately, provided OK to use this only to implicitly control current epochs args. This is useful if using, e.g., fixed 10k steps TL settings.
 - [ ] Make use of the args.yaml file in experiment folder for easily resuming training, evaluating, etc.
 - [ ] Consider if imutils is truly needed or can be removed. Believe only used in MontageMaker.
+- [ ] Tests: (1) Losses, (2) formatters, (3) load data and check some, (4) ...
 
 ## Train, Evaluation, Prediction Scripts
 This repository also includes scripts for training models, evaluating models, and using models for prediction.
