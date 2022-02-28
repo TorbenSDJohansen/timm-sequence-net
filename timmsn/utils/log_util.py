@@ -15,21 +15,26 @@ import numpy as np
 
 from .results_util import MontageMaker
 
+try:
+    import wandb
+except ImportError:
+    pass
 
-def initial_log(args, output_dir, loader_train, loader_eval, clean_pred):
+
+def initial_log(args, output_dir, loader_train, loader_eval, clean_pred, log_wandb):
     ''' Perform small initial log of batch of train images, batch of eval
     images, and montage of train images with labels.
     '''
-    images, _ = next(iter(loader_train))
+    images_train_batch, _ = next(iter(loader_train))
     torchvision.utils.save_image(
-        images,
+        images_train_batch,
         os.path.join(output_dir, 'train-batch.jpg'),
         padding=0,
         normalize=True)
 
-    images, _ = next(iter(loader_eval))
+    images_eval_batch, _ = next(iter(loader_eval))
     torchvision.utils.save_image(
-        images,
+        images_eval_batch,
         os.path.join(output_dir, 'eval-batch.jpg'),
         padding=0,
         normalize=True)
@@ -47,3 +52,10 @@ def initial_log(args, output_dir, loader_train, loader_eval, clean_pred):
         )
     montage = montage_maker.build_simple_montage((2, 10))
     cv2.imwrite(os.path.join(output_dir, 'montage.jpg'), montage) # pylint: disable=E1101
+
+    if log_wandb:
+        wandb.log({
+            'train-batch': wandb.Image(images_train_batch),
+            'eval-batch': wandb.Image(images_eval_batch),
+            'montage': wandb.Image(montage),
+            })
