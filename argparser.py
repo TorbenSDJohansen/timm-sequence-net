@@ -7,6 +7,8 @@
 
 import argparse
 
+import yaml
+
 
 HELP_STR_DATASET_STRUCTURE = '''Dataset can be structured these ways:
 -----------------
@@ -345,3 +347,21 @@ def construct_parser(): # pylint: disable=R0915
                         help='SequenceNet version to base sequence model on.')
 
     return config_parser, parser
+
+
+def parse_args():
+    config_parser, parser = construct_parser()
+    # Do we have a config file to parse?
+    args_config, remaining = config_parser.parse_known_args()
+    if args_config.config:
+        with open(args_config.config, 'r') as f: # pylint: disable=C0103
+            cfg = yaml.safe_load(f)
+            parser.set_defaults(**cfg)
+
+    # The main arg parser parses the rest of the args, the usual
+    # defaults will have been overridden if config file specified.
+    args = parser.parse_args(remaining)
+
+    # Cache the args as a text string to save them in the output dir later
+    args_text = yaml.safe_dump(args.__dict__, default_flow_style=False)
+    return args, args_text

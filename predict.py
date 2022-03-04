@@ -28,7 +28,7 @@ from timmsn.data import create_loader
 from timmsn.data.parsers import setup_sqnet_parser, setup_bdatasets_parser
 
 # other imports
-from train import _parse_args
+from argparser import parse_args
 
 has_cv2 = False # pylint: disable=C0103
 try:
@@ -56,7 +56,7 @@ _logger = logging.getLogger('inference') # pylint: disable=C0103
 
 def main():
     setup_default_logging()
-    args, _ = _parse_args()
+    args, _ = parse_args()
 
     args.pretrained = args.pretrained or not args.checkpoint
 
