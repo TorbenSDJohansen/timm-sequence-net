@@ -11,8 +11,6 @@ from collections import OrderedDict
 from contextlib import suppress
 from datetime import datetime
 
-import yaml
-
 import torch
 
 from torch.nn.parallel import DistributedDataParallel as NativeDDP
