@@ -7,12 +7,18 @@ Created on Thu Sep 24 12:18:56 2020
 
 import math
 
-import imutils
 import torch
 
 import numpy as np
 
 from matplotlib import pyplot as plt
+
+has_imutils = False # pylint: disable=C0103
+try:
+    import imutils
+    has_imutils = True # pylint: disable=C0103
+except ImportError:
+    pass
 
 has_cv2 = False # pylint: disable=C0103
 try:
@@ -65,6 +71,7 @@ class MontageMaker():
             targets: np.ndarray = None,
         ):
         assert has_cv2, 'cannot create montages without cv2 installed'
+        assert has_imutils, 'cannot create montages without imutils installed'
 
         for arr in (preds, seq_prob, targets):
             if arr is not None:
