@@ -9,11 +9,17 @@ Created on Wed Oct 27 14:04:51 2021
 import os
 
 import torchvision
-import cv2
 
 import numpy as np
 
 from .results_util import MontageMaker
+
+has_cv2 = False # pylint: disable=C0103
+try:
+    import cv2
+    has_cv2 = True # pylint: disable=C0103
+except ImportError:
+    pass
 
 try:
     import wandb
@@ -45,13 +51,14 @@ def initial_log(args, output_dir, loader_train, loader_eval, clean_pred, log_wan
     labels = np.array([x for x in samples[:, 1]])
     labels_clean = np.array(list(map(clean_pred, labels.astype(int))))
 
-    montage_maker = MontageMaker(
-        files=files,
-        im_shape=tuple(args.input_size[-2:][::-1]),
-        targets=labels_clean.astype(str),
-        )
-    montage = montage_maker.build_simple_montage((2, 10))
-    cv2.imwrite(os.path.join(output_dir, 'montage.jpg'), montage) # pylint: disable=E1101
+    if has_cv2:
+        montage_maker = MontageMaker(
+            files=files,
+            im_shape=tuple(args.input_size[-2:][::-1]),
+            targets=labels_clean.astype(str),
+            )
+        montage = montage_maker.build_simple_montage((2, 10))
+        cv2.imwrite(os.path.join(output_dir, 'montage.jpg'), montage) # pylint: disable=E1101
 
     if log_wandb:
         wandb.log({
