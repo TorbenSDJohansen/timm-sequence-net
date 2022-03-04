@@ -11,8 +11,6 @@ import torch
 
 import numpy as np
 
-from matplotlib import pyplot as plt
-
 has_imutils = False # pylint: disable=C0103
 try:
     import imutils
@@ -26,6 +24,14 @@ try:
     has_cv2 = True # pylint: disable=C0103
 except ImportError:
     pass
+
+has_matplotlib = False # pylint: disable=C0103
+try:
+    from matplotlib import pyplot as plt
+    has_matplotlib = True # pylint: disable=C0103
+except ImportError:
+    pass
+
 
 class MontageMaker():
     """
@@ -490,6 +496,8 @@ def coverage_acc_plot(
     None.
 
     """
+    assert has_matplotlib, 'cannot create plot without matplotlib installed'
+
     seq_acc_list = []
     coverage_list = []
     for threshold in thresholds:
@@ -553,6 +561,8 @@ def certainty_acc_plot(
     None.
 
     """
+    assert has_matplotlib, 'cannot create plot without matplotlib installed'
+
     seq_acc_list = []
     for threshold in thresholds:
         _, seq_acc_threshold, _ = eval_sequence(
@@ -606,6 +616,8 @@ def multiple_coverage_acc_plot( # pylint: disable=R0914
     None.
 
     """
+    assert has_matplotlib, 'cannot create plot without matplotlib installed'
+
     assert 0 <= lower_coverage <= 1
     assert horizontal_bar is None or (
         isinstance(horizontal_bar, tuple) and len(horizontal_bar) == 2
@@ -677,6 +689,8 @@ def multiple_certainty_acc_plot(
     None.
 
     """
+    assert has_matplotlib, 'cannot create plot without matplotlib installed'
+
     assert 0 <= lower_coverage <= 1
     assert horizontal_bar is None or (
         isinstance(horizontal_bar, tuple) and len(horizontal_bar) == 2
