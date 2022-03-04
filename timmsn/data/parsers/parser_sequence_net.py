@@ -11,12 +11,15 @@ import types
 
 import numpy as np
 
-from sklearn.model_selection import train_test_split
-
 from timm.data.parsers.parser import Parser
 
 from timmsn.data.formatters import create_formatter, list_formatters
 from timmsn.utils import prepare_labels, prepare_fnames
+
+try:
+    from sklearn.model_selection import train_test_split
+except ImportError:
+    pass
 
 try:
     import bdatasets
