@@ -93,6 +93,8 @@ def construct_parser(): # pylint: disable=R0915
                         help='Overwrite normal setup and predict on explicitly chosen folders. Tarballs (.tar.gz) allowed.')
     parser.add_argument('--predict-on-subfolders', default=False, action='store_true',
                         help='Extend --predict-folders to subfolders of all folders.',)
+    parser.add_argument('--keep-unpacked', default=False, action='store_true',
+                        help='When predicting on, e.g., tarballs, do not delete unpacked folders.',)
 
     parser.add_argument('--train-split', metavar='NAME', default='train',
                         help='dataset train split (default: train)')

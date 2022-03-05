@@ -310,30 +310,6 @@ def _locate_predict_data(
     return {'cells': cells_long, 'root_images': ''}
 
 
-def _grab_folders(req_folders: list, on_subfolders: bool, verbose: int):
-    unpacked_folders = []
-
-    for tarball in [x for x in req_folders if x[-6:] == 'tar.gz']:
-        indir, fname = os.path.split(tarball)
-        outdir = os.path.join(indir, fname[:-7])
-        assert not os.path.isdir(outdir), outdir
-        if verbose == 0:
-            print(f'Unpacking "{tarball}" as "{outdir}".')
-        shutil.unpack_archive(tarball, indir)
-        unpacked_folders.append(outdir)
-
-    folders = [x for x in req_folders if x[-6:] != 'tar.gz'] + unpacked_folders
-
-    if on_subfolders:
-        for folder in folders:
-            subfolders = [os.path.join(folder, x) for x in os.listdir(folder)]
-            subfolders = [x for x in subfolders if os.path.isdir(x)]
-            folders.extend(subfolders)
-
-    # return folders, unpacked_folders # FIXME current impl req dict for return. how to handler post-delete?
-    return {'cells': folders, 'root_images': ''}
-
-
 def _check_dataset_cells(args, purpose: str):
     if args.dataset_cells is not None:
         assert isinstance(args.dataset, str) or len(args.dataset) == 1, 'only one dataset allowed when using subset of cells'
@@ -413,10 +389,7 @@ def setup_sqnet_parser(args, purpose: str, split: str = None):
     _check_dataset_cells(args, purpose)
 
     if split == 'predict':
-        if args.predict_folders is not None:
-            data_info.update(_grab_folders(args.predict_folders, args.predict_on_subfolders, args.local_rank))
-        else:
-            data_info.update(_locate_predict_data(args.data_dir, args.dataset, args.dataset_cells))
+        data_info.update(_locate_predict_data(args.data_dir, args.dataset, args.dataset_cells))
     else: # split is either train or test here
         data_info.update(_locate_data(args.data_dir, split, args.dataset, args.dataset_structure, args.dataset_cells, args.labels_subdir))
 
@@ -431,6 +404,44 @@ def setup_sqnet_parser(args, purpose: str, split: str = None):
         return _setup_sqnet_predict_parser(data_info), None, data_info['clean_pred']
 
     raise Exception
+
+
+def _grab_predict_folders(req_folders: list, on_subfolders: bool):
+    unpacked_folders = []
+
+    for tarball in [x for x in req_folders if x[-6:] == 'tar.gz']:
+        indir, fname = os.path.split(tarball)
+        outdir = os.path.join(indir, fname[:-7])
+        assert not os.path.isdir(outdir), outdir
+        print(f'Unpacking "{tarball}" as "{outdir}".')
+        shutil.unpack_archive(tarball, indir)
+        unpacked_folders.append(outdir)
+
+    folders = [x for x in req_folders if x[-6:] != 'tar.gz'] + unpacked_folders
+
+    if on_subfolders:
+        for folder in folders:
+            subfolders = [os.path.join(folder, x) for x in os.listdir(folder)]
+            subfolders = [x for x in subfolders if os.path.isdir(x)]
+            folders.extend(subfolders)
+
+    return folders, unpacked_folders
+
+
+def setup_sqnet_parser_predict_folders(args):
+    _, clean_pred, num_classes = _setup_formatter(args)
+    folders, unpacked_folders = _grab_predict_folders(
+        args.predict_folders, args.predict_on_subfolders,
+        )
+
+    data_info = {'cells': folders, 'root_images': ''}
+
+    if args.num_classes is None:
+        args.num_classes = num_classes
+        if args.local_rank == 0:
+            print(f'`--num-classes` not specified. Using formatter default: {num_classes}')
+
+    return _setup_sqnet_predict_parser(data_info), clean_pred, unpacked_folders
 
 
 def _setup_bdatasets_formatter(args):
