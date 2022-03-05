@@ -88,6 +88,12 @@ def construct_parser(): # pylint: disable=R0915
     parser.add_argument('--labels-subdir', type=str, nargs='+', default='',
                         help='For each dataset, specify name of subdir inside labels/ (default: do not use subdirs)')
 
+    # Options to predict directly on folders
+    parser.add_argument('--predict-folders', type=str, nargs='+', default=None,
+                        help='Overwrite normal setup and predict on explicitly chosen folders. Tarballs (.tar.gz) allowed.')
+    parser.add_argument('--predict-on-subfolders', default=False, action='store_true',
+                        help='Extend --predict-folders to subfolders of all folders.',)
+
     parser.add_argument('--train-split', metavar='NAME', default='train',
                         help='dataset train split (default: train)')
     parser.add_argument('--val-split', metavar='NAME', default='validation',
@@ -349,7 +355,7 @@ def construct_parser(): # pylint: disable=R0915
     return config_parser, parser
 
 
-def parse_args():
+def parse_args(): # pylint: disable=C0116
     config_parser, parser = construct_parser()
     # Do we have a config file to parse?
     args_config, remaining = config_parser.parse_known_args()
