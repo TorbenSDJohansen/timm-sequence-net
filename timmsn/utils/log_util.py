@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-Created on Wed Oct 27 14:04:51 2021
-
 @author: sa-tsdj
 """
 
 
 import os
+import csv
+
+from collections import OrderedDict
 
 import torchvision
 
@@ -66,3 +67,19 @@ def initial_log(args, output_dir, loader_train, loader_eval, clean_pred, log_wan
             'eval-batch': wandb.Image(images_eval_batch),
             'montage': wandb.Image(montage),
             })
+
+
+def update_summary(epoch, metrics, filename, write_header=False, log_wandb=False):
+    rowd = OrderedDict(epoch=epoch)
+    rowd.update(metrics)
+
+    with open(filename, mode='a') as summary:
+        writer = csv.DictWriter(summary, fieldnames=rowd.keys())
+
+        if write_header:
+            writer.writeheader()
+
+        writer.writerow(rowd)
+
+    if log_wandb:
+        wandb.log(rowd)

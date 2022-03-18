@@ -15,4 +15,4 @@ from .results_util import (
     multiple_certainty_acc_plot,
     MontageMaker
     )
-from .log_util import initial_log
+from .log_util import initial_log, update_summary
