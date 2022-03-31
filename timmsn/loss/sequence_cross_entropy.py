@@ -83,6 +83,17 @@ class LabelSmoothingSequenceCrossEntropy(torch.nn.Module):
         return self._forward_ind(yhat, y)
 
 
+class LabelSmoothingSequenceCrossEntropyV2(LabelSmoothingSequenceCrossEntropy):
+    ''' Implementation of `LabelSmoothingSequenceCrossEntropy`, but this one
+    avoids broadcasting `nll` to dimension of `smoothness_loss`.
+    '''
+    def _forward_ind(self, yhat, y): # pylint: disable=C0103
+        nll = self.cross_entropy(yhat, y)
+        smoothness_loss = (-F.log_softmax(yhat, dim=-1)).mean(dim=-1)
+
+        return self.confidence * nll + self.smoothing * smoothness_loss.mean()
+
+
 class SoftTargetSequenceCrossEntropy(nn.Module):
     ''' Soft target cross entropy on sequence predictions.
 
@@ -190,6 +201,8 @@ def _test():
     seq_cross_entropy = SequenceCrossEntropy()
     label_smooth_0_seq_cross_entropy = LabelSmoothingSequenceCrossEntropy(0.0, True)
     label_smooth_10_seq_cross_entropy = LabelSmoothingSequenceCrossEntropy(0.1, True)
+    label_smooth_0_seq_cross_entropy_v2 = LabelSmoothingSequenceCrossEntropyV2(0.0, True)
+    label_smooth_10_seq_cross_entropy_v2 = LabelSmoothingSequenceCrossEntropyV2(0.1, True)
     soft_target_seq_cross_entropy = SoftTargetSequenceCrossEntropy()
 
     # Test 1: Verify old impl. matches new. Note softmax targets in old impl.
@@ -202,10 +215,14 @@ def _test():
     assert seq_cross_entropy(output, target) == soft_target_seq_cross_entropy(output, target_mixup)
 
     # Test 4: Verify "perfect" prediction results in low loss
-    assert torch.isclose(seq_cross_entropy(output_perfect, target), torch.Tensor([0.]))
-    assert torch.isclose(label_smooth_0_seq_cross_entropy(output_perfect, target), torch.Tensor([0.]))
-    assert torch.isclose(soft_target_seq_cross_entropy(output_perfect, target_mixup), torch.Tensor([0.]))
+    assert torch.isclose(seq_cross_entropy(output_perfect, target), torch.Tensor([0.])) # pylint: disable=E1101
+    assert torch.isclose(label_smooth_0_seq_cross_entropy(output_perfect, target), torch.Tensor([0.])) # pylint: disable=E1101
+    assert torch.isclose(label_smooth_0_seq_cross_entropy_v2(output_perfect, target), torch.Tensor([0.])) # pylint: disable=E1101
+    assert torch.isclose(soft_target_seq_cross_entropy(output_perfect, target_mixup), torch.Tensor([0.])) # pylint: disable=E1101
 
+    # Test 5: Verify LabelSmoothingSequenceCrossEntropyV2 behaves similar to old impl.
+    assert label_smooth_0_seq_cross_entropy_v2(output, target) == label_smooth_0_seq_cross_entropy(output, target)
+    assert label_smooth_10_seq_cross_entropy_v2(output, target) == label_smooth_10_seq_cross_entropy(output, target)
 
     # loss_fn = SequenceCrossEntropy()
     # print('\nNew')
