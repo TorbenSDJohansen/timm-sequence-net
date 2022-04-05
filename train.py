@@ -485,7 +485,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
             if saver is not None:
                 # save proper checkpoint with eval metric
-                save_metric = -1 if args.skip_validate else eval_metrics[eval_metric]
+                save_metric = -1 / epoch if args.skip_validate else eval_metrics[eval_metric]
                 best_metric, best_epoch = saver.save_checkpoint(epoch, metric=save_metric)
 
     except KeyboardInterrupt:
