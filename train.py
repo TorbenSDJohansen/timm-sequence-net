@@ -14,7 +14,6 @@ from datetime import datetime
 import torch
 
 from torch.nn.parallel import DistributedDataParallel as NativeDDP
-from torch import nn
 
 import torchvision.utils
 
@@ -34,16 +33,13 @@ from timm.models import (
 from timm.utils import (
     CheckpointSaver,
     dispatch_clip_grad,
-    ApexScaler, NativeScaler,
+    NativeScaler,
     distribute_bn, reduce_tensor,
     setup_default_logging,
     AverageMeter, accuracy,
     ModelEmaV2,
     random_seed,
     get_outdir,
-    )
-from timm.loss import (
-    LabelSmoothingCrossEntropy, SoftTargetCrossEntropy, JsdCrossEntropy,
     )
 from timm.optim import create_optimizer_v2, optimizer_kwargs
 from timm.scheduler import create_scheduler
@@ -62,18 +58,10 @@ from timmsn.data.parsers import setup_sqnet_parser, setup_bdatasets_parser
 # other imports
 from argparser import parse_args
 
-try:
-    from apex import amp
-    from apex.parallel import DistributedDataParallel as ApexDDP
-    from apex.parallel import convert_syncbn_model
-    has_apex = True # pylint: disable=C0103
-except ImportError:
-    has_apex = False # pylint: disable=C0103
-
-has_native_amp = False # pylint: disable=C0103
+has_amp = False # pylint: disable=C0103
 try:
     if getattr(torch.cuda.amp, 'autocast') is not None:
-        has_native_amp = True # pylint: disable=C0103
+        has_amp = True # pylint: disable=C0103
 except AttributeError:
     pass
 
@@ -82,6 +70,7 @@ try:
     has_wandb = True # pylint: disable=C0103
 except ImportError:
     has_wandb = False # pylint: disable=C0103
+
 
 torch.backends.cudnn.benchmark = True
 _logger = logging.getLogger('train') # pylint: disable=C0103
@@ -95,21 +84,15 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
     parser_train = parser_eval = clean_pred = None
     if isinstance(args.dataset, str) and args.dataset.startswith('bdatasets.'):
-        assert args.sequence_model, 'bdatasets are for sequences'
         parser_train, parser_eval, clean_pred = setup_bdatasets_parser(
             args=args, purpose='train', split=args.data_split or 'train',
             )
     elif args.formatter is not None:
-        assert args.sequence_model
         parser_train, parser_eval, clean_pred = setup_sqnet_parser(
             args=args, purpose='train', split=args.data_split or 'train',
             )
 
-    if args.sequence_model:
-        assert args.num_classes is not None
-    else:
-        assert args.num_classes is None or len(args.num_classes) == 1
-        args.num_classes = None if args.num_classes is None else args.num_classes[0]
+    assert args.num_classes is not None
 
     args.prefetcher = not args.no_prefetcher
     args.distributed = False
@@ -129,22 +112,6 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     else:
         _logger.info('Training with a single process on 1 GPUs.')
     assert args.rank >= 0
-
-    # resolve AMP arguments based on PyTorch / Apex availability
-    use_amp = None
-    if args.amp:
-        # `--amp` chooses native amp before apex (APEX ver not actively maintained)
-        if has_native_amp:
-            args.native_amp = True
-        elif has_apex:
-            args.apex_amp = True
-    if args.apex_amp and has_apex:
-        use_amp = 'apex'
-    elif args.native_amp and has_native_amp:
-        use_amp = 'native'
-    elif args.apex_amp or args.native_amp:
-        _logger.warning("Neither APEX or native Torch AMP is available, using float32. "
-                        "Install NVIDA apex or upgrade to PyTorch 1.6")
 
     random_seed(args.seed, args.rank)
 
@@ -208,36 +175,29 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     # setup synchronized BatchNorm for distributed training
     if args.distributed and args.sync_bn:
         assert not args.split_bn
-        if has_apex and use_amp != 'native':
-            # Apex SyncBN preferred unless native amp is activated
-            model = convert_syncbn_model(model)
-        else:
-            model = torch.nn.SyncBatchNorm.convert_sync_batchnorm(model)
+        model = torch.nn.SyncBatchNorm.convert_sync_batchnorm(model)
         if args.local_rank == 0:
             _logger.info(
                 'Converted model to use Synchronized BatchNorm. WARNING: You may have issues if using '
                 'zero initialized BN layers (enabled by default for ResNets) while sync-bn enabled.')
 
     if args.torchscript:
-        assert not use_amp == 'apex', 'Cannot use APEX AMP with torchscripted model'
         assert not args.sync_bn, 'Cannot use SyncBatchNorm with torchscripted model'
         model = torch.jit.script(model)
 
     optimizer = create_optimizer_v2(model, **optimizer_kwargs(cfg=args))
 
     # setup automatic mixed-precision (AMP) loss scaling and op casting
-    amp_autocast = suppress  # do nothing
+    amp_autocast = suppress # do nothing
     loss_scaler = None
-    if use_amp == 'apex':
-        model, optimizer = amp.initialize(model, optimizer, opt_level='O1')
-        loss_scaler = ApexScaler()
-        if args.local_rank == 0:
-            _logger.info('Using NVIDIA APEX AMP. Training in mixed precision.')
-    elif use_amp == 'native':
+    if args.amp and has_amp:
         amp_autocast = torch.cuda.amp.autocast
         loss_scaler = NativeScaler()
         if args.local_rank == 0:
             _logger.info('Using native Torch AMP. Training in mixed precision.')
+    elif args.amp:
+        if args.local_rank == 0:
+            _logger.warning("AMP is not available, using float32. Upgrade to PyTorch>=1.6")
     else:
         if args.local_rank == 0:
             _logger.info('AMP not enabled. Training in float32.')
@@ -262,15 +222,9 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
     # setup distributed training
     if args.distributed:
-        if has_apex and use_amp != 'native':
-            # Apex DDP preferred unless native amp is activated
-            if args.local_rank == 0:
-                _logger.info("Using NVIDIA APEX DistributedDataParallel.")
-            model = ApexDDP(model, delay_allreduce=True)
-        else:
-            if args.local_rank == 0:
-                _logger.info("Using native Torch DistributedDataParallel.")
-            model = NativeDDP(model, device_ids=[args.local_rank])  # can use device str in Torch >= 1.1
+        if args.local_rank == 0:
+            _logger.info("Using native Torch DistributedDataParallel.")
+        model = NativeDDP(model, device_ids=[args.local_rank])  # can use device str in Torch >= 1.1
         # NOTE: EMA model does not need to be wrapped by DDP
 
     # setup learning rate schedule and starting epoch
@@ -366,34 +320,16 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     )
 
     # setup loss function
-    if args.sequence_model:
-        if mixup_active:
-            train_loss_fn = SoftTargetSequenceCrossEntropy().cuda()
-        elif args.smoothing:
-            train_loss_fn = LabelSmoothingSequenceCrossEntropy(args.smoothing, args.sequence_model).cuda()
-        else:
-            train_loss_fn = SequenceCrossEntropy().cuda()
-    elif args.jsd:
-        assert num_aug_splits > 1  # JSD only valid with aug splits set
-        train_loss_fn = JsdCrossEntropy(num_splits=num_aug_splits, smoothing=args.smoothing).cuda()
-    elif mixup_active:
-        # smoothing is handled with mixup target transform
-        train_loss_fn = SoftTargetCrossEntropy().cuda()
+    if mixup_active:
+        train_loss_fn = SoftTargetSequenceCrossEntropy().cuda()
     elif args.smoothing:
-        train_loss_fn = LabelSmoothingCrossEntropy(smoothing=args.smoothing).cuda()
+        train_loss_fn = LabelSmoothingSequenceCrossEntropy(args.smoothing, True).cuda()
     else:
-        train_loss_fn = nn.CrossEntropyLoss().cuda()
+        train_loss_fn = SequenceCrossEntropy().cuda()
 
-    if args.sequence_model:
-        validate_loss_fn = SequenceCrossEntropy().cuda()
-    else:
-        validate_loss_fn = nn.CrossEntropyLoss().cuda()
-
-    # setup accuracy function
-    if args.sequence_model:
-        validate_accuracy_fn = sequence_accuracy
-    else:
-        validate_accuracy_fn = accuracy
+    # setup validate metrics
+    validate_loss_fn = SequenceCrossEntropy().cuda()
+    validate_accuracy_fn = sequence_accuracy
 
     # setup checkpoint saver and eval metric tracking
     eval_metric = 'eval_' + args.eval_metric
@@ -608,10 +544,7 @@ def train_one_epoch( # pylint: disable=R0913, R0914, R0912, R0915, C0116
 
 
 def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='', accuracy_fn=accuracy): # pylint: disable=R0913, R0914, C0116
-    if args.sequence_model:
-        acc_metric_1_name, acc_metric_2_name = 'SeqAcc', 'TokenAcc'
-    else:
-        acc_metric_1_name, acc_metric_2_name = 'Acc@1', 'Acc@5'
+    acc_metric_1_name, acc_metric_2_name = 'SeqAcc', 'TokenAcc'
 
     if args.skip_validate:
         metrics = OrderedDict([
@@ -642,22 +575,22 @@ def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='',
 
             with amp_autocast():
                 output = model(input)
-            if isinstance(output, (tuple, list)) and not args.sequence_model:
-                output = output[0]
+
+            # TODO what to do with below for, e.g., DeIT?
+            # if isinstance(output, (tuple, list)) and not args.sequence_model:
+            #     output = output[0]
 
             # augmentation reduction
             reduce_factor = args.tta
             if reduce_factor > 1:
-                assert not args.sequence_model, 'TTA not implemented for sequence models'
+                # TODO keep below to remind later impl.?
+                # assert not args.sequence_model, 'TTA not implemented for sequence models'
                 output = output.unfold(0, reduce_factor, reduce_factor).mean(dim=2)
                 target = target[0:target.size(0):reduce_factor]
 
             loss = loss_fn(output, target)
 
-            if args.sequence_model:
-                acc_metric_1, acc_metric_2 = accuracy_fn(output, target)
-            else:
-                acc_metric_1, acc_metric_2 = accuracy_fn(output, target, topk=(1, 5))
+            acc_metric_1, acc_metric_2 = accuracy_fn(output, target)
 
             if args.distributed:
                 reduced_loss = reduce_tensor(loss.data, args.world_size)

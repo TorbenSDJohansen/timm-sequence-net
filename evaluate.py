@@ -49,17 +49,10 @@ try:
 except ImportError:
     pass
 
-has_apex = False # pylint: disable=C0103
-try:
-    from apex import amp
-    has_apex = True # pylint: disable=C0103
-except ImportError:
-    pass
-
-has_native_amp = False # pylint: disable=C0103
+has_amp = False # pylint: disable=C0103
 try:
     if getattr(torch.cuda.amp, 'autocast') is not None:
-        has_native_amp = True # pylint: disable=C0103
+        has_amp = True # pylint: disable=C0103
 except AttributeError:
     pass
 
@@ -85,39 +78,30 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
 
     parser_eval = clean_pred = None
     if isinstance(args.dataset, str) and args.dataset.startswith('bdatasets.'):
-        assert args.sequence_model, 'bdatasets are for sequences'
         parser_eval, _, clean_pred = setup_bdatasets_parser(
             args=args, purpose='test', split=args.data_split or 'test',
             )
     elif args.formatter is not None:
-        assert args.sequence_model
         parser_eval, _, clean_pred = setup_sqnet_parser(
             args=args, purpose='test', split=args.data_split or 'test',
             )
 
-    if args.sequence_model:
-        assert args.num_classes is not None
-    else:
-        assert args.num_classes is None or len(args.num_classes) == 1
-        args.num_classes = None if args.num_classes is None else args.num_classes[0]
+    assert args.num_classes is not None
 
     args.prefetcher = not args.no_prefetcher
-    amp_autocast = suppress  # do nothing
-    if args.amp:
-        if has_native_amp:
-            args.native_amp = True
-        elif has_apex:
-            args.apex_amp = True
-        else:
-            _logger.warning("Neither APEX or Native Torch AMP is available.")
-    assert not args.apex_amp or not args.native_amp, "Only one AMP mode should be set."
-    if args.native_amp:
+
+    # setup automatic mixed-precision (AMP) op casting
+    amp_autocast = suppress # do nothing
+    if args.amp and has_amp:
         amp_autocast = torch.cuda.amp.autocast
-        _logger.info('Validating in mixed precision with native PyTorch AMP.')
-    elif args.apex_amp:
-        _logger.info('Validating in mixed precision with NVIDIA APEX AMP.')
+        if args.local_rank == 0:
+            _logger.info('Using native Torch AMP. Evaluating in mixed precision.')
+    elif args.amp:
+        if args.local_rank == 0:
+            _logger.warning("AMP is not available, using float32. Upgrade to PyTorch>=1.6")
     else:
-        _logger.info('Validating in float32. AMP not enabled.')
+        if args.local_rank == 0:
+            _logger.info('AMP not enabled. Evaluating in float32.')
 
     if args.legacy_jit:
         set_jit_legacy()
@@ -152,9 +136,6 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
 
     model = model.cuda()
 
-    if args.apex_amp:
-        model = amp.initialize(model, opt_level='O1')
-
     if args.channels_last:
         model = model.to(memory_format=torch.channels_last) # pylint: disable=E1101
 
@@ -179,9 +160,6 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
         crop_pct=crop_pct,
         pin_memory=args.pin_mem,
         tf_preprocessing=args.tf_preprocessing)
-
-    # TODO add initial-log here. Need to rewrite function to work when only one
-    # loader available.
 
     model.eval()
 

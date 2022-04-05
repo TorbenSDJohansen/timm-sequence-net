@@ -275,11 +275,7 @@ def construct_parser(): # pylint: disable=R0915
     parser.add_argument('--save-images', action='store_true', default=False,
                         help='save images of input bathes every log interval for debugging')
     parser.add_argument('--amp', action='store_true', default=False,
-                        help='use NVIDIA Apex AMP or Native AMP for mixed precision training')
-    parser.add_argument('--apex-amp', action='store_true', default=False,
-                        help='Use NVIDIA Apex AMP mixed precision')
-    parser.add_argument('--native-amp', action='store_true', default=False,
-                        help='Use Native Torch AMP mixed precision')
+                        help='Use Native AMP for mixed precision training')
     parser.add_argument('--channels-last', action='store_true', default=False,
                         help='Use channels_last memory layout')
     parser.add_argument('--pin-mem', action='store_true', default=False,
@@ -321,8 +317,6 @@ def construct_parser(): # pylint: disable=R0915
                         help='path to class to idx mapping file (default: "")')
 
     # Extensions
-    parser.add_argument('--sequence-model', action='store_true', default=True, # TODO Instead of arg, consider make case always
-                        help='Use sequence model, loss, accuracy, etc. Use with sequence data.')
     parser.add_argument('--resize-method', default='resize', type=str,
                         help='Replace initial transform(s) with other resize method.')
     parser.add_argument('--return-individual-probs', action='store_true', default=False,
@@ -347,8 +341,6 @@ def construct_parser(): # pylint: disable=R0915
                         )
     parser.add_argument('--sqnet-version', type=str, default='v2', choices=['v1', 'v2'], # TODO raise depreated warning if v1
                         help='SequenceNet version to base sequence model on.')
-
-    # EXPERIMENTAL -
     parser.add_argument('--skip-validate', action='store_true', default=False,
                         help='Skip validation during training.')
 
@@ -370,4 +362,5 @@ def parse_args(): # pylint: disable=C0116
 
     # Cache the args as a text string to save them in the output dir later
     args_text = yaml.safe_dump(args.__dict__, default_flow_style=False)
+
     return args, args_text
