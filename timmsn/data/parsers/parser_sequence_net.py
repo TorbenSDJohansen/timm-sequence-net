@@ -10,6 +10,8 @@ import os
 import types
 import shutil
 
+from typing import List, Union, Tuple
+
 import numpy as np
 
 from timm.data.parsers.parser import Parser
@@ -28,7 +30,7 @@ except ImportError:
     bdatasets = None
 
 
-def split_sample(labels: np.ndarray, val_size: int or float, seed: int = 1) -> tuple:
+def split_sample(labels: np.ndarray, val_size: Union[int, float], seed: int = 1) -> tuple:
     ''' Split based on integer or float. '''
     if isinstance(val_size, float) and val_size == 0.0:
         return labels, None
@@ -85,16 +87,17 @@ class ParserSequenceNet(Parser):
     @classmethod
     def constructor(
             cls,
-            args,
             labels_raw: np.ndarray,
             transform_to_label: types.FunctionType,
-            split: int or float = 0.,
+            verbose: int = 0,
+            split: Union[int, float] = 0.,
         ):
         if isinstance(split, float) and split == 1.:
             raise ValueError('Using entire sample for second split is not allowed.')
 
         labels, nb_dropped = cls._instantiate_labels(labels_raw, transform_to_label)
-        if args.local_rank == 0:
+
+        if verbose == 0:
             print(f'Dropped {nb_dropped} observations due to bad labels.')
 
         if split == 0:
@@ -132,69 +135,78 @@ class ParserSequenceNetPredict(Parser):
         return False
 
 
-def _setup_formatter(args):
+def _setup_formatter(
+        formatter_name: str,
+        formatter_kwargs: Union[List[str], None],
+        verbose: int,
+        ):
     kwargs = {}
 
-    if args.formatter_kwargs is not None:
-        if args.local_rank == 0:
-            print(f'Formatter kwargs provided: {args.formatter_kwargs}.')
+    if formatter_kwargs is not None:
+        if verbose == 0:
+            print(f'Formatter kwargs provided: {formatter_kwargs}.')
 
-        for kwarg in args.formatter_kwargs.split(':'):
+        for kwarg in formatter_kwargs.split(':'):
             key, val = ''.join([x for x in kwarg if x != ' ']).lower().split('=')
 
             assert key not in kwargs.keys()
             kwargs[key] = val
 
-        if args.local_rank == 0:
+        if verbose == 0:
             print(f'Formatted formatter kwargs: {kwargs}.')
 
-    if args.formatter in list_formatters():
+    if formatter_name in list_formatters():
         formatter = create_formatter(
-            args.formatter, **kwargs,
+            formatter_name, **kwargs,
             )
     else:
-        if bdatasets is not None and args.formatter in bdatasets.formatters.list_formatters():
+        if bdatasets is not None and formatter_name in bdatasets.formatters.list_formatters():
             formatter = bdatasets.formatters.create_formatter(
-                args.formatter, **kwargs,
+                formatter_name, **kwargs,
                 )
-            if args.local_rank == 0:
-                print(f'Requested formatter {args.formatter} not in list of available formatters {list_formatters()}, but `bdatasets` is installed and has formatter of matching name; using the formatter from bdatasets.')
+            if verbose == 0:
+                print(f'Requested formatter {formatter_name} not in list of available formatters {list_formatters()}, but `bdatasets` is installed and has formatter of matching name; using the formatter from bdatasets.')
         else:
-            if args.local_rank == 0:
-                print(f'Requested formatter {args.formatter} not in list of available formatters {list_formatters()}.')
-            raise ValueError(f'{args.formatter} not in list of available formatters {list_formatters()}.')
+            if verbose == 0:
+                print(f'Requested formatter {formatter_name} not in list of available formatters {list_formatters()}.')
+            raise ValueError(f'{formatter_name} not in list of available formatters {list_formatters()}.')
 
     return formatter.transform_label, formatter.clean_pred, formatter.num_classes
 
 
-def _setup_sqnet_train_eval_parsers(args, data_info: dict, data_info_test: str = None):
+def _setup_sqnet_train_eval_parsers(
+        data_info: dict,
+        evalset: str,
+        verbose: int,
+        data_info_test: Union[str, None] = None,
+        ):
     labels_raw_train = prepare_labels(
         cells=data_info['cells'],
         root_labels=data_info['root_labels'],
         root_images=data_info['root_images'],
         )
 
-    if args.evalset == 'test':
+    if evalset == 'test':
         assert data_info_test is not None
 
-        if args.local_rank == 0:
+        if verbose == 0:
             print('Using test set for evaluation during training.')
 
         parser_train = ParserSequenceNet.constructor(
-            args=args,
             labels_raw=labels_raw_train,
             transform_to_label=data_info['transform_label'],
+            verbose=verbose,
             )
-        parser_eval = _setup_sqnet_test_parser(args, data_info_test)
-    elif args.evalset.startswith('train-split-'):
-        if args.local_rank == 0:
+        parser_eval = _setup_sqnet_test_parser(data_info_test, verbose)
+    elif evalset.startswith('train-split-'):
+        if verbose == 0:
             print('Using a training split for evaluation during training.')
 
         parser_train, parser_eval = ParserSequenceNet.constructor(
-            args=args,
             labels_raw=labels_raw_train,
             transform_to_label=data_info['transform_label'],
-            split=float(args.evalset[12:]),
+            verbose=verbose,
+            split=float(evalset[12:]),
             )
     else:
         raise Exception
@@ -202,7 +214,7 @@ def _setup_sqnet_train_eval_parsers(args, data_info: dict, data_info_test: str =
     return parser_train, parser_eval
 
 
-def _setup_sqnet_test_parser(args, data_info: dict):
+def _setup_sqnet_test_parser(data_info: dict, verbose: int):
     labels_raw_test = prepare_labels(
         cells=data_info['cells'],
         root_labels=data_info['root_labels'],
@@ -210,15 +222,18 @@ def _setup_sqnet_test_parser(args, data_info: dict):
         )
 
     parser_test = ParserSequenceNet.constructor(
-        args=args,
         labels_raw=labels_raw_test,
         transform_to_label=data_info['transform_label'],
+        verbose=verbose,
         )
 
     return parser_test
 
 
-def _setup_sqnet_predict_parser(data_info: dict, filetypes=('jpg', 'png')):
+def _setup_sqnet_predict_parser(
+        data_info: dict,
+        filetypes: Union[str, Tuple[str]] = ('jpg', 'jpeg', 'png'),
+        ):
     files = prepare_fnames(
         cells=data_info['cells'],
         root_images=data_info['root_images'],
@@ -233,10 +248,10 @@ def _setup_sqnet_predict_parser(data_info: dict, filetypes=('jpg', 'png')):
 def _locate_data(
         data_dir: str,
         split: str,
-        dataset: str or list,
+        dataset: Union[str, List[str]],
         structure: str,
-        cells_subset: list = None,
-        labels_subdir: str or list = '',
+        cells_subset: Union[List[str], None] = None,
+        labels_subdir: Union[str, List[str]] = '',
         ) -> dict:
     if isinstance(dataset, str):
         assert dataset != ''
@@ -288,8 +303,8 @@ def _locate_data(
 
 def _locate_predict_data(
         data_dir: str,
-        dataset: str or list,
-        cells_subset: list = None,
+        dataset: Union[str, List[str]],
+        cells_subset: Union[List[str], None] = None,
         ) -> dict:
     if isinstance(dataset, str):
         assert dataset != ''
@@ -310,53 +325,69 @@ def _locate_predict_data(
     return {'cells': cells_long, 'root_images': ''}
 
 
-def _check_dataset_cells(args, purpose: str):
-    if args.dataset_cells is not None:
-        assert isinstance(args.dataset, str) or len(args.dataset) == 1, 'only one dataset allowed when using subset of cells'
-        if args.local_rank == 0:
-            if len(args.dataset_cells) > 10:
-                expr = f'{args.dataset_cells[:10]} ... {args.dataset_cells[-10:]}'
+def _check_dataset_cells(
+        purpose: str,
+        dataset: Union[str, List[str]],
+        dataset_cells: Union[List[str], None],
+        dataset_cells_eval: Union[List[str], None],
+        verbose: int = 0,
+        ):
+    if dataset_cells is not None:
+        assert isinstance(dataset, str) or len(dataset) == 1, 'only one dataset allowed when using subset of cells'
+        if verbose == 0:
+            if len(dataset_cells) > 10:
+                expr = f'{dataset_cells[:10]} ... {dataset_cells[-10:]}'
             else:
-                expr = f'{args.dataset_cells}'
+                expr = f'{dataset_cells}'
             print(f'Using only subset of cells {expr}.')
 
-    if purpose == 'train' and args.dataset_cells_eval is not None:
-        assert isinstance(args.dataset, str) or len(args.dataset) == 1, 'only one dataset allowed when using subset of cells for eval while training'
-        if args.local_rank == 0:
-            if len(args.dataset_cells) > 10:
-                expr = f'{args.dataset_cells_eval[:10]} ... {args.dataset_cells_eval[10:]}'
+    if purpose == 'train' and dataset_cells_eval is not None:
+        assert isinstance(dataset, str) or len(dataset) == 1, 'only one dataset allowed when using subset of cells for eval while training'
+        if verbose == 0:
+            if len(dataset_cells) > 10:
+                expr = f'{dataset_cells_eval[:10]} ... {dataset_cells_eval[10:]}'
             else:
-                expr = f'{args.dataset_cells_eval}'
+                expr = f'{dataset_cells_eval}'
             print(f'Using only subset of cells {expr} for eval during training.')
 
-    if purpose == 'train' and args.dataset_cells_eval is None and args.dataset_cells is not None:
-        args.dataset_cells_eval = args.dataset_cells
-        if args.local_rank == 0:
+    if purpose == 'train' and dataset_cells_eval is None and dataset_cells is not None:
+        dataset_cells_eval = dataset_cells
+        if verbose == 0:
             print('Requested subset of cells for train but not specified subset to use for eval: Using same subset as for train')
 
+    return dataset_cells_eval
 
-def setup_sqnet_parser(args, purpose: str, split: str = None):
+
+def setup_sqnet_parser(
+        purpose: str,
+        dataset: Union[str, List[str]],
+        data_dir: str,
+        formatter_name: str,
+        evalset: str = 'test',
+        dataset_structure: str = 'separate',
+        num_classes: Union[List[int], None] = None,
+        split: Union[str, None] = None,
+        verbose: int = 0,
+        formatter_kwargs: Union[List[str], None] = None,
+        dataset_cells: Union[List[str], None] = None,
+        dataset_cells_eval: Union[List[str], None] = None,
+        labels_subdir: Union[str, List[str]] = '',
+        ):
     """
     Set up sqnet-style parser(s) - two in the case of training, where an eval
     parser is also returned.
 
-    Also set up formatter.
+    Also set up formatter. Further, if num_classes not specified, use formatter
+    default.
 
     Parameters
     ----------
-    args : Namespace
-        Namespace with settings arg argparse.
     purpose : str
         The purpuse of the parser(s), one of train, test, predict.
-    mode : str, optional
+    split : str, optional
         The dataset split, one of train, test, predict. This adds the option
         to, e.g., test on the train dataset. The default is None, in which case
         purpose is used.
-
-    Raises
-    ------
-    Exception
-        Make pylint happy - should never get to this point.
 
     Returns
     -------
@@ -366,44 +397,64 @@ def setup_sqnet_parser(args, purpose: str, split: str = None):
         The optional second parser (used when training) or None.
     clean_pred : FunctionType
         Function to map formatted labels back to original format.
+    num_classes : List[int]
+        Number of classes for each element in sequence.
 
     """
     split = purpose if split is None else split
 
     assert {purpose, split}.issubset({'train', 'test', 'predict'})
     assert not (purpose != 'predict' and split == 'predict'), f'cannot use predict dataset without labels to {purpose}'
-    assert args.formatter is not None, 'must specify which formatter to use'
+    assert formatter_name is not None, 'must specify which formatter to use'
 
-    if args.local_rank == 0:
-        print(f'Setting up `SeqNet-style` dataset(s) "{args.dataset}" from "{args.data_dir}". Split: "{split}".')
+    if verbose == 0:
+        print(f'Setting up `SeqNet-style` dataset(s) "{dataset}" from "{data_dir}". Split: "{split}".')
 
     data_info = {}
 
-    data_info['transform_label'], data_info['clean_pred'], num_classes = _setup_formatter(args)
+    data_info['transform_label'], data_info['clean_pred'], _num_classes = _setup_formatter(
+        formatter_name=formatter_name,
+        formatter_kwargs=formatter_kwargs,
+        verbose=verbose,
+        )
 
-    if args.num_classes is None:
-        args.num_classes = num_classes
-        if args.local_rank == 0:
-            print(f'`--num-classes` not specified. Using formatter default: {num_classes}')
+    if num_classes is None:
+        num_classes = _num_classes
+        if verbose == 0:
+            print(f'`--num-classes` not specified. Using formatter default: {_num_classes}')
 
-    _check_dataset_cells(args, purpose)
+    dataset_cells_eval = _check_dataset_cells(
+        purpose=purpose,
+        dataset=dataset,
+        dataset_cells=dataset_cells,
+        dataset_cells_eval=dataset_cells_eval,
+        verbose=verbose,
+        )
 
     if split == 'predict':
-        data_info.update(_locate_predict_data(args.data_dir, args.dataset, args.dataset_cells))
+        data_info.update(_locate_predict_data(data_dir, dataset, dataset_cells))
     else: # split is either train or test here
-        data_info.update(_locate_data(args.data_dir, split, args.dataset, args.dataset_structure, args.dataset_cells, args.labels_subdir))
+        data_info.update(_locate_data(data_dir, split, dataset, dataset_structure, dataset_cells, labels_subdir))
 
+    parser_eval = None
     if purpose == 'train':
         data_info_test = data_info.copy()
-        if args.evalset == 'test':
-            data_info_test.update(_locate_data(args.data_dir, 'test', args.dataset, args.dataset_structure, args.dataset_cells_eval, args.labels_subdir))
-        return (*_setup_sqnet_train_eval_parsers(args, data_info, data_info_test), data_info['clean_pred'])
-    if purpose == 'test':
-        return _setup_sqnet_test_parser(args, data_info), None, data_info['clean_pred']
-    if purpose == 'predict':
-        return _setup_sqnet_predict_parser(data_info), None, data_info['clean_pred']
 
-    raise Exception
+        if evalset == 'test':
+            data_info_test.update(_locate_data(data_dir, 'test', dataset, dataset_structure, dataset_cells_eval, labels_subdir))
+
+        parser, parser_eval = _setup_sqnet_train_eval_parsers(
+            data_info=data_info,
+            evalset=evalset,
+            verbose=verbose,
+            data_info_test=data_info_test,
+            )
+    elif purpose == 'test':
+        parser = _setup_sqnet_test_parser(data_info_test, verbose)
+    elif purpose == 'predict':
+        parser = _setup_sqnet_predict_parser(data_info)
+
+    return parser, parser_eval, data_info['clean_pred'], num_classes
 
 
 def _grab_predict_folders(req_folders: list, on_subfolders: bool):
@@ -428,68 +479,89 @@ def _grab_predict_folders(req_folders: list, on_subfolders: bool):
     return folders, unpacked_folders
 
 
-def setup_sqnet_parser_predict_folders(args):
-    _, clean_pred, num_classes = _setup_formatter(args)
+def setup_sqnet_parser_predict_folders(
+        formatter_name: str,
+        predict_folders: List[str],
+        predict_on_subfolders: bool,
+        num_classes: Union[List[int], None] = None,
+        verbose: int = 0,
+        formatter_kwargs: Union[List[str], None] = None,
+        ):
+    _, clean_pred, _num_classes = _setup_formatter(
+        formatter_name=formatter_name,
+        formatter_kwargs=formatter_kwargs,
+        verbose=verbose,
+        )
     folders, unpacked_folders = _grab_predict_folders(
-        args.predict_folders, args.predict_on_subfolders,
+        predict_folders, predict_on_subfolders,
         )
 
     data_info = {'cells': folders, 'root_images': ''}
 
-    if args.num_classes is None:
-        args.num_classes = num_classes
-        if args.local_rank == 0:
-            print(f'`--num-classes` not specified. Using formatter default: {num_classes}')
+    if num_classes is None:
+        num_classes = _num_classes
+        if verbose == 0:
+            print(f'`--num-classes` not specified. Using formatter default: {_num_classes}')
 
-    return _setup_sqnet_predict_parser(data_info), clean_pred, unpacked_folders
+    parser = _setup_sqnet_predict_parser(data_info)
+
+    return parser, clean_pred, unpacked_folders, num_classes
 
 
-def _setup_bdatasets_formatter(args):
+def _setup_bdatasets_formatter(
+        formatter_name: str,
+        formatter_kwargs: Union[List[str], None],
+        verbose: int,
+        ):
     kwargs = {}
 
-    if args.formatter_kwargs is not None:
-        if args.local_rank == 0:
-            print(f'Formatter kwargs provided: {args.formatter_kwargs}.')
+    if formatter_kwargs is not None:
+        if verbose == 0:
+            print(f'Formatter kwargs provided: {formatter_kwargs}.')
 
-        for kwarg in args.formatter_kwargs.split(':'):
+        for kwarg in formatter_kwargs.split(':'):
             key, val = ''.join([x for x in kwarg if x != ' ']).lower().split('=')
 
             assert key not in kwargs.keys()
             kwargs[key] = val
 
-        if args.local_rank == 0:
+        if verbose == 0:
             print(f'Formatted formatter kwargs: {kwargs}.')
 
     formatter = bdatasets.formatters.create_formatter(
-        args.formatter, **kwargs,
+        formatter_name, **kwargs,
         )
 
     return formatter.transform_label, formatter.clean_pred, formatter.num_classes
 
 
-def setup_bdatasets_parser(args, purpose: str, split: str = None):
+def setup_bdatasets_parser(
+        purpose: str,
+        dataset: Union[str, List[str]],
+        data_dir: str,
+        formatter_name: str,
+        evalset: str = 'test',
+        num_classes: Union[List[int], None] = None,
+        split: Union[str, None] = None,
+        verbose: int = 0,
+        formatter_kwargs: Union[List[str], None] = None,
+        ):
     """
     Set up `bdatasets` parser(s) - two in the case of training, where an eval
     parser is also returned.
 
     Also set up formatter (both transform_label and clean_pred). If not
-    provided as argument, use default from dataset.
+    provided as argument, use default from dataset. Further, if num_classes not
+    specified, use formatter default.
 
     Parameters
     ----------
-    args : Namespace
-        Namespace with settings arg argparse.
     purpose : str
         The purpuse of the parser(s), one of train, test, predict.
-    mode : str, optional
+    split : str, optional
         The `bdataset` split, one of train, test, predict. This adds the option
         to, e.g., test on the train dataset. The default is None, in which case
         purpose is used.
-
-    Raises
-    ------
-    Exception
-        Make pylint happy - should never get to this point.
 
     Returns
     -------
@@ -499,9 +571,11 @@ def setup_bdatasets_parser(args, purpose: str, split: str = None):
         The optional second parser (used when training) or None.
     clean_pred : FunctionType
         Function to map formatted labels back to original format.
+    num_classes : List[int]
+        Number of classes for each element in sequence.
 
     """
-    dataset = args.dataset[10:]
+    dataset = dataset[10:]
     split = purpose if split is None else split
 
     assert bdatasets is not None, '`bdatasets` not installed!'
@@ -509,29 +583,39 @@ def setup_bdatasets_parser(args, purpose: str, split: str = None):
     assert not (purpose != 'predict' and split == 'predict'), f'cannot use predict dataset without labels to {purpose}'
     assert dataset in bdatasets.list_datasets(), f'requested non-existent dataset "{dataset}". Available: {bdatasets.list_datasets()}'
 
-    if args.local_rank == 0:
+    if verbose == 0:
         print(f'Setting up `bdataset` dataset "{dataset}". Split: "{split}".')
 
-    data_info = bdatasets.create_dataset(dataset, split, args.data_dir)
+    data_info = bdatasets.create_dataset(dataset, split, data_dir)
 
-    if args.formatter is not None:
-        data_info['transform_label'], data_info['clean_pred'], num_classes = _setup_bdatasets_formatter(args)
+    if formatter_name is not None:
+        data_info['transform_label'], data_info['clean_pred'], _num_classes = _setup_bdatasets_formatter(
+            formatter_name=formatter_name,
+            formatter_kwargs=formatter_kwargs,
+            verbose=verbose,
+            )
     else:
-        if args.local_rank == 0:
+        if verbose == 0:
             print('`--formatter` not specified. Using dataset default.')
-        num_classes = data_info['num_classes']
+        _num_classes = data_info['num_classes']
 
-    if args.num_classes is None:
-        args.num_classes = num_classes
-        if args.local_rank == 0:
-            print(f'`--num-classes` not specified. Using formatter or dataset default: {num_classes}')
+    if num_classes is None:
+        num_classes = _num_classes
+        if verbose == 0:
+            print(f'`--num-classes` not specified. Using formatter or dataset default: {_num_classes}')
 
+    parser_eval = None
     if purpose == 'train':
         data_info_test = bdatasets.create_dataset(dataset, 'test')
-        return (*_setup_sqnet_train_eval_parsers(args, data_info, data_info_test), data_info['clean_pred'])
-    if purpose == 'test':
-        return _setup_sqnet_test_parser(args, data_info), None, data_info['clean_pred']
-    if purpose == 'predict':
-        return _setup_sqnet_predict_parser(data_info), None, data_info['clean_pred']
+        parser, parser_eval = _setup_sqnet_train_eval_parsers(
+            data_info=data_info,
+            evalset=evalset,
+            verbose=verbose,
+            data_info_test=data_info_test,
+            )
+    elif purpose == 'test':
+        parser = _setup_sqnet_test_parser(data_info_test, verbose)
+    elif purpose == 'predict':
+        parser = _setup_sqnet_predict_parser(data_info)
 
-    raise Exception
+    return parser, parser_eval, data_info['clean_pred'], num_classes

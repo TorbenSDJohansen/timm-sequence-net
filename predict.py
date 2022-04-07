@@ -74,16 +74,44 @@ def main(): # pylint: disable=R0914, R0912, R0915
 
     parser_predict = clean_pred = unpacked_folders = None
     if args.predict_folders is not None:
-        parser_predict, clean_pred, unpacked_folders = setup_sqnet_parser_predict_folders(args)
+        parser_predict, clean_pred, unpacked_folders, num_classes = setup_sqnet_parser_predict_folders(
+            formatter_name=args.formatter_name,
+            predict_folders=args.predict_folders,
+            predict_on_subfolders=args.predict_on_subfolders,
+            num_classes=args.num_classes,
+            verbose=args.local_rank,
+            formatter_kwargs=args.formatter_kwargs,
+            )
     elif isinstance(args.dataset, str) and args.dataset.startswith('bdatasets.'):
-        parser_predict, _, clean_pred = setup_bdatasets_parser(
-            args=args, purpose='predict', split=args.data_split or 'predict',
+        parser_predict, _, clean_pred, num_classes = setup_bdatasets_parser(
+            purpose='test',
+            dataset=args.dataset,
+            data_dir=args.data_dir,
+            evalset=args.evalset,
+            formatter_name=args.formatter_name,
+            num_classes=args.num_classes,
+            split=args.data_split,
+            verbose=args.local_rank,
+            formatter_kwargs=args.formatter_kwargs,
             )
     elif args.formatter is not None:
-        parser_predict, _, clean_pred = setup_sqnet_parser(
-            args=args, purpose='predict', split=args.data_split or 'predict',
+        parser_predict, _, clean_pred, num_classes = setup_sqnet_parser(
+            purpose='test',
+            dataset=args.dataset,
+            data_dir=args.data_dir,
+            dataset_structure=args.dataset_structure,
+            evalset=args.evalset,
+            formatter_name=args.formatter_name,
+            num_classes=args.num_classes,
+            split=args.data_split,
+            verbose=args.local_rank,
+            formatter_kwargs=args.formatter_kwargs,
+            dataset_cells=args.dataset_cells,
+            dataset_cells_eval=args.dataset_cells_eval,
+            labels_subdir=args.labels_subdir,
             )
 
+    args.num_classes = num_classes
     assert args.num_classes is not None
 
     args.prefetcher = not args.no_prefetcher

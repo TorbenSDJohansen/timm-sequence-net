@@ -84,14 +84,35 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
     parser_train = parser_eval = clean_pred = None
     if isinstance(args.dataset, str) and args.dataset.startswith('bdatasets.'):
-        parser_train, parser_eval, clean_pred = setup_bdatasets_parser(
-            args=args, purpose='train', split=args.data_split or 'train',
+        parser_train, parser_eval, clean_pred, num_classes = setup_bdatasets_parser(
+            purpose='train',
+            dataset=args.dataset,
+            data_dir=args.data_dir,
+            evalset=args.evalset,
+            formatter_name=args.formatter_name,
+            num_classes=args.num_classes,
+            split=args.data_split,
+            verbose=args.local_rank,
+            formatter_kwargs=args.formatter_kwargs,
             )
     elif args.formatter is not None:
-        parser_train, parser_eval, clean_pred = setup_sqnet_parser(
-            args=args, purpose='train', split=args.data_split or 'train',
+        parser_train, parser_eval, clean_pred, num_classes = setup_sqnet_parser(
+            purpose='train',
+            dataset=args.dataset,
+            data_dir=args.data_dir,
+            dataset_structure=args.dataset_structure,
+            evalset=args.evalset,
+            formatter_name=args.formatter_name,
+            num_classes=args.num_classes,
+            split=args.data_split,
+            verbose=args.local_rank,
+            formatter_kwargs=args.formatter_kwargs,
+            dataset_cells=args.dataset_cells,
+            dataset_cells_eval=args.dataset_cells_eval,
+            labels_subdir=args.labels_subdir,
             )
 
+    args.num_classes = num_classes
     assert args.num_classes is not None
 
     args.prefetcher = not args.no_prefetcher
