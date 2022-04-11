@@ -58,6 +58,7 @@ pip install path/to/bdatasets
 - [ ] Make use of the args.yaml file in experiment folder for easily resuming training, evaluating, etc.
 - [ ] Consider if imutils is truly needed or can be removed. Believe only used in MontageMaker.
 - [ ] Tests: (1) Losses, (2) formatters, (3) load data and check some, (4) ...
+- [ ] (From BYU-packages) Add arg to control image file types and gracefully (adding .root attr) handle corrupt image files.
 
 ## Train, Evaluation, Prediction Scripts
 This repository also includes scripts for training models, evaluating models, and using models for prediction.
