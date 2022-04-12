@@ -11,3 +11,4 @@ from .sequence_cross_entropy import (
     LabelSmoothingSequenceCrossEntropy,
     SoftTargetSequenceCrossEntropy,
     )
+from .ctc import CTCLoss

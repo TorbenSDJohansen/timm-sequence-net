@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """
-Created on Thu Sep  2 18:00:36 2021
-
 @author: sa-tsdj
 """
 
+
+from itertools import groupby
 
 import torch
 
@@ -26,5 +26,30 @@ def sequence_accuracy(output, target): # pylint: disable=C0116
     status = torch.cat(status, axis=1) # pylint: disable=E1101
     seq_acc = 100 * status.all(axis=1).float().mean()
     token_acc = 100 * status.float().mean()
+
+    return seq_acc, token_acc
+
+
+def ctc_sequence_accuracy(output, target, blank_label: int): # pylint: disable=C0116
+    max_idx = torch.argmax(output, dim=2).detach().cpu().numpy() # pylint: disable=E1101
+    seq_len = target.shape[1]
+    stripped_max_idx = []
+
+    for i in range(len(target)):
+        prediction = [c for c, _ in groupby(max_idx[i]) if c != blank_label]
+        pred_len = len(prediction)
+
+        if pred_len < seq_len:
+            prediction.extend([-1] * (seq_len - pred_len))
+        elif pred_len > seq_len:
+            prediction = prediction[:seq_len]
+
+        stripped_max_idx.append(prediction)
+
+    stripped_pred = torch.IntTensor(stripped_max_idx, device='cpu') # pylint: disable=E1101
+
+    is_eq = stripped_pred == target.cpu()
+    seq_acc = 100 * is_eq.all(axis=1).float().mean()
+    token_acc = 100 * is_eq.float().mean()
 
     return seq_acc, token_acc

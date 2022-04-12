@@ -6,4 +6,4 @@ Created on Thu Sep  2 14:42:15 2021
 """
 
 
-from .sequence_estimator import SequenceEstimator
+from .sequence_estimator import SequenceEstimator, RecurrentCTCEstimator
