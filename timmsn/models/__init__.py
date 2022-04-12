@@ -6,5 +6,14 @@ Created on Thu Sep  2 16:05:41 2021
 """
 
 
+from .multi_head import *
+from .ctc import *
+
 from .factory import create_model
 from .helpers import load_checkpoint
+from .registry import (
+    is_classifier,
+    classifier_entrypoint,
+    list_classifiers,
+    register_classifier,
+    )
