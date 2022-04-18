@@ -34,7 +34,7 @@ class SeqNetCTC(nn.Module):
         self.seq_len: int = len(num_classes)
         self.blank: int = max(num_classes)
         self.num_classes: int = self.blank  + 1
-        self.drop_rate = drop_rate if drop_rate else feature_extractor.drop_rate
+        self.drop_rate = drop_rate if drop_rate else getattr(feature_extractor, 'drop_rate', 0)
 
         feature_extractor.reset_classifier(0) # to not waste memory on unused layer
         self.feature_extractor = feature_extractor
@@ -94,5 +94,24 @@ def ctc_gru_h128_l2(
         hidden_size=128,
         num_recurrent_layers=2,
         recurrent_layer_type='gru',
+        drop_rate=drop_rate,
+        )
+
+
+@register_classifier
+def ctc_lstm_h128_l2(
+        feature_extractor: nn.Module,
+        num_classes: List[int],
+        image_size: Union[List[int], Tuple[int]],
+        drop_rate: Optional[float] = None,
+        **kwargs, # pylint: disable=W0613
+        ):
+    return SeqNetCTC(
+        feature_extractor=feature_extractor,
+        num_classes=num_classes,
+        image_size=image_size,
+        hidden_size=128,
+        num_recurrent_layers=2,
+        recurrent_layer_type='lstm',
         drop_rate=drop_rate,
         )

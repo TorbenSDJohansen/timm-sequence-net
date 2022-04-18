@@ -31,7 +31,7 @@ class SeqNetMultiHead(nn.Module):
         nb_out_nodes = feature_extractor.num_features
         feature_extractor.reset_classifier(0) # to not waste memory on unused layer
 
-        self.drop_rate = drop_rate if drop_rate else feature_extractor.drop_rate
+        self.drop_rate = drop_rate if drop_rate else getattr(feature_extractor, 'drop_rate', 0)
         self.feature_extractor = feature_extractor
         self.global_pool = SelectAdaptivePool2d(pool_type=global_pool, flatten=True)
 
