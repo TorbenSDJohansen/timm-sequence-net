@@ -344,6 +344,9 @@ def construct_parser(): # pylint: disable=R0915
     parser.add_argument('--skip-validate', action='store_true', default=False,
                         help='Skip validation during training.')
 
+    # TODO filtypes
+    # TODO classifier
+
     return config_parser, parser
 
 
