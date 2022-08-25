@@ -39,7 +39,7 @@ class SeqNetMultiHead(nn.Module):
         self.classifier = SequenceEstimator(nb_out_nodes, num_classes)
 
     def forward_features(self, x): # pylint: disable=C0103, C0116
-        return self.inner_model.forward_features(x)
+        return self.feature_extractor.forward_features(x)
 
     def forward(self, x): # pylint: disable=C0103, C0116
         x = self.forward_features(x)
