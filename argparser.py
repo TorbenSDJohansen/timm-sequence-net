@@ -343,9 +343,11 @@ def construct_parser(): # pylint: disable=R0915
                         help='SequenceNet version to base sequence model on.')
     parser.add_argument('--skip-validate', action='store_true', default=False,
                         help='Skip validation during training.')
+    parser.add_argument('--classifier', type=str, default='multi_head',
+                        help='Classifier choice, see timmsn.models.list_classifiers()')
+    parser.add_argument('--ctc', action='store_true', default=False, help='Use CTC loss')
 
-    # TODO filtypes
-    # TODO classifier
+    # TODO filetypes
 
     return config_parser, parser
 
