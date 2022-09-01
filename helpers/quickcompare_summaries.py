@@ -114,6 +114,8 @@ def plot(
     acc_metric = 'eval_top1' if 'top1' in metrics else 'eval_SeqAcc'
 
     print(appended.groupby('run')[acc_metric].max().sort_values())
+    
     if smoothing:
         print(appended.groupby('run')[f'{acc_metric}_smooth'].max().sort_values())
 
+    print(appended.groupby('run')[acc_metric].last().sort_values())
