@@ -16,6 +16,7 @@ from .registry import register_classifier
 
 _all__ = [
     'ctc_gru_h128_l2',
+    'ctc_lstm_h128_l2',
     ]
 
 class SeqNetCTC(nn.Module):
