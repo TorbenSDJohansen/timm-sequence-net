@@ -53,3 +53,11 @@ def ctc_sequence_accuracy(output, target, blank_label: int): # pylint: disable=C
     token_acc = 100 * is_eq.float().mean()
 
     return seq_acc, token_acc
+
+
+class CTCSeqAcc: # pylint: disable=C0115, R0903
+    def __init__(self, blank_label: int):
+        self.blank_label = blank_label
+
+    def __call__(self, output, target):
+        return ctc_sequence_accuracy(output, target, self.blank_label)

@@ -7,7 +7,7 @@ Created on Thu Sep  2 14:45:54 2021
 
 
 from .setup_functions import prepare_labels, prepare_fnames
-from .metrics import sequence_accuracy, ctc_sequence_accuracy
+from .metrics import sequence_accuracy, ctc_sequence_accuracy, CTCSeqAcc
 from .results_util import (
     predict_sequence,
     predict_sequence_v2,
