@@ -8,7 +8,8 @@ import numpy as np
 
 from timmsn.data.formatters.registry import register_formatter
 
-from .constants import UNK_IDX, PAD_IDX, BOS_IDX, EOS_IDX, SEP_IDX
+from .constants import  PAD_IDX, BOS_IDX, EOS_IDX, SEP_IDX
+
 
 ALLOWED_SEPS = {' ', '-', ':', '/', '.'}
 ALLOWED_MISSING = {','}
