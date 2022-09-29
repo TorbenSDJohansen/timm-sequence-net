@@ -55,6 +55,16 @@ def ctc_sequence_accuracy(output, target, blank_label: int): # pylint: disable=C
     return seq_acc, token_acc
 
 
+def seq2seq_sequence_accuracy(output, target): # pylint: disable=C0116
+    max_index = torch.argmax(output, dim=2).detach().cpu() # pylint: disable=E1101
+
+    is_eq = max_index == target.detach().cpu()
+    seq_acc = 100 * is_eq.all(axis=1).float().mean()
+    token_acc = 100 * is_eq.float().mean()
+
+    return seq_acc, token_acc
+
+
 class CTCSeqAcc: # pylint: disable=C0115, R0903
     def __init__(self, blank_label: int):
         self.blank_label = blank_label
