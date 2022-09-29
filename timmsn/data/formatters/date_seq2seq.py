@@ -31,9 +31,8 @@ ALLOWED_YEARS = ALLOWED_YEARS.union({f'00{x}' for x in range(10, 100)})
 ALLOWED_YEARS = ALLOWED_YEARS.union({f'0{x}' for x in range(100, 1000)})
 ALLOWED_YEARS = ALLOWED_YEARS.union(ALLOWED_MISSING)
 
-ALLOWED_DIGITS = list(range(13)) # 0 - 12
 DIGIT_OFFSET = SEP_IDX + 1 # Map 0 -> 5, 1 -> 6, etc. for digits in date
-MONTH_OFFSET = DIGIT_OFFSET + 10
+MONTH_OFFSET = DIGIT_OFFSET + 10 # Additional offset for months
 
 MAP_DIGITS = {i: i + DIGIT_OFFSET for i in range(10)}
 MAP_MONTHS = {i: i + MONTH_OFFSET for i in range(1, 13)}
