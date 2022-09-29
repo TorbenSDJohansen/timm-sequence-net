@@ -8,6 +8,8 @@ import numpy as np
 
 from timmsn.data.formatters.registry import register_formatter
 
+from .constants import UNK_IDX, PAD_IDX, BOS_IDX, EOS_IDX, SEP_IDX
+
 ALLOWED_SEPS = {' ', '-', ':', '/', '.'}
 ALLOWED_MISSING = {','}
 
@@ -30,9 +32,6 @@ ALLOWED_YEARS = ALLOWED_YEARS.union({f'0{x}' for x in range(100, 1000)})
 ALLOWED_YEARS = ALLOWED_YEARS.union(ALLOWED_MISSING)
 
 ALLOWED_DIGITS = list(range(13)) # 0 - 12
-
-# Define special symbols and indices
-UNK_IDX, PAD_IDX, BOS_IDX, EOS_IDX, SEP_IDX = 0, 1, 2, 3, 4
 DIGIT_OFFSET = SEP_IDX + 1 # Map 0 -> 5, 1 -> 6, etc. for digits in date
 MONTH_OFFSET = DIGIT_OFFSET + 10
 
