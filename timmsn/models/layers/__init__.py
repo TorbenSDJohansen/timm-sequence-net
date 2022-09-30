@@ -4,6 +4,10 @@
 """
 
 
-from .sequence_estimator import SequenceEstimator, RecurrentCTCEstimator
+from .sequence_estimator import (
+    SequenceEstimator,
+    RecurrentCTCEstimator,
+    TransformerDecoder,
+    )
 from .token_embedding import TokenEmbedding
 from .positional_encoding import PositionalEncoding
