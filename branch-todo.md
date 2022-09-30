@@ -7,3 +7,4 @@
 - [x] Abstract loss to a loss module (probably - could also use current and force pad ignore index when needed)
 - [ ] Implement in engine and in train.
 - [ ] For both CTC and Seq2Seq - implement in validate and predict! Not entirely triviel.
+- [ ] Consider to abstract drop first/last element in forward pass in Seq2Seq models for easier job in engine.py
