@@ -1,7 +1,5 @@
 # -*- coding: utf-8 -*-
 """
-Created on Thu Sep  2 14:45:54 2021
-
 @author: sa-tsdj
 """
 
@@ -22,3 +20,4 @@ from .results_util import (
     )
 from .log_util import initial_log, update_summary
 from .masking import create_mask, generate_square_subsequent_mask
+from .decoders import greedy_decode
