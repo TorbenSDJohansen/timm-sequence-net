@@ -28,12 +28,16 @@ def create_model_v2(
     if sqnet_version == 'v1': # TODO perhaps also not allow v2?
         raise ValueError('create_model_v2 does not support depreceated v1 models')
 
+    # TODO consider to move num_classes to required arg from **kwargs
     num_classes = kwargs['num_classes'] if 'num_classes' in kwargs else None
 
     if not isinstance(num_classes, list):
         raise TypeError('create_model_v2 requires list of classes')
 
     kwargs['num_classes'] = None
+
+    # FIXME timm_create_model uses `img_size` as name. Change this name or make sure to pass this if no `img_size` in **kwargs
+    kwargs['img_size'] = image_size[1:]
 
     feature_extractor = timm_create_model(
         feature_extractor_name,
