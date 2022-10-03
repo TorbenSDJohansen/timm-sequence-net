@@ -3,6 +3,7 @@
 @author: sa-tsdj
 """
 
+
 import time
 import os
 import logging
@@ -15,8 +16,6 @@ import torch
 
 from torch.nn.parallel import DistributedDataParallel as NativeDDP
 
-import torchvision.utils
-
 # timm imports
 from timm.data import (
     create_dataset,
@@ -28,11 +27,9 @@ from timm.models import (
     resume_checkpoint,
     load_checkpoint,
     convert_splitbn_model,
-    model_parameters,
     )
 from timm.utils import (
     CheckpointSaver,
-    dispatch_clip_grad,
     NativeScaler,
     distribute_bn, reduce_tensor,
     setup_default_logging,
@@ -47,16 +44,26 @@ from timm.scheduler import create_scheduler
 # timmsn imports
 from timmsn.loss import (
     SequenceCrossEntropy,
-    LabelSmoothingSequenceCrossEntropy,
+    LabelSmoothingSequenceCrossEntropy, # TODO consider using v2
     SoftTargetSequenceCrossEntropy,
+    CTCLoss,
+    Seq2SeqCrossEntropy,
     )
-from timmsn.utils import sequence_accuracy, initial_log, update_summary
-from timmsn.models import create_model
+from timmsn.utils import (
+    sequence_accuracy,
+    CTCSeqAcc,
+    seq2seq_sequence_accuracy,
+    initial_log,
+    update_summary,
+    )
+from timmsn.models import create_model_v2
 from timmsn.data import create_loader, Mixup, FastCollateMixup
 from timmsn.data.parsers import setup_sqnet_parser, setup_bdatasets_parser
+from timmsn.data.formatters.constants import PAD_IDX
 
 # other imports
 from argparser import parse_args
+from engine import train_one_epoch, validate
 
 has_amp = False # pylint: disable=C0103
 try:
@@ -152,7 +159,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     elif args.initial_checkpoint: # And no sense 2x load here either
         args.pretrained = False
 
-    model = create_model(
+    model = create_model_v2(
         args.model,
         sqnet_version=args.sqnet_version,
         pretrained=args.pretrained,
@@ -166,12 +173,16 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         bn_eps=args.bn_eps,
         scriptable=args.torchscript,
         checkpoint_path=args.initial_checkpoint,
-        drop_modules=args.drop_modules)
+        drop_modules=args.drop_modules,
+        image_size=args.input_size,
+        classifier_name=args.classifier,
+        )
     if args.num_classes is None:
         assert hasattr(model, 'num_classes'), 'Model must have `num_classes` attr if not set on cmd line/config.'
         args.num_classes = model.num_classes
 
     if args.local_rank == 0:
+        # TODO add classifier name as well
         _logger.info( # pylint: disable=W1202
             f'Model {safe_model_name(args.model)} created, param count: {sum([m.numel() for m in model.parameters()])}')
 
@@ -340,17 +351,36 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         pin_memory=args.pin_mem,
     )
 
+    # FIXME check not issue related to, e.g., ctc + smoothing active
+    # -> think ORDER, to make sure CTC overrides smoothing etc
+    # Also, cannot have ctc and seq2seq active at one, etc.
+
     # setup loss function
     if mixup_active:
         train_loss_fn = SoftTargetSequenceCrossEntropy().cuda()
+    elif args.ctc:
+        # FIXME does not work with --amp
+        # -> RuntimeError: "ctc_loss_cuda" not implemented for 'Half'
+        # https://discuss.pytorch.org/t/ctc-loss-ctc-loss-not-support-float16/148800
+        train_loss_fn = CTCLoss(blank_label=model.blank, width=model.width,
+                                num_classes=args.num_classes).cuda()
+    elif args.seq2seq:
+        train_loss_fn = Seq2SeqCrossEntropy(pad_idx=PAD_IDX)
     elif args.smoothing:
         train_loss_fn = LabelSmoothingSequenceCrossEntropy(args.smoothing, True).cuda()
     else:
         train_loss_fn = SequenceCrossEntropy().cuda()
 
     # setup validate metrics
-    validate_loss_fn = SequenceCrossEntropy().cuda()
-    validate_accuracy_fn = sequence_accuracy
+    if args.ctc:
+        validate_loss_fn = train_loss_fn
+        validate_accuracy_fn = CTCSeqAcc(model.blank)
+    elif args.seq2seq:
+        validate_loss_fn = train_loss_fn
+        validate_accuracy_fn = seq2seq_sequence_accuracy
+    else:
+        validate_loss_fn = SequenceCrossEntropy().cuda()
+        validate_accuracy_fn = sequence_accuracy
 
     # setup checkpoint saver and eval metric tracking
     eval_metric = 'eval_' + args.eval_metric
@@ -405,7 +435,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
             train_metrics = train_one_epoch(
                 epoch, model, loader_train, optimizer, train_loss_fn, args,
-                lr_scheduler=lr_scheduler, saver=saver, output_dir=output_dir,
+                logger=_logger, lr_scheduler=lr_scheduler, saver=saver, output_dir=output_dir,
                 amp_autocast=amp_autocast, loss_scaler=loss_scaler, model_ema=model_ema, mixup_fn=mixup_fn)
 
             if args.distributed and args.dist_bn in ('broadcast', 'reduce'):
@@ -414,14 +444,14 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
                 distribute_bn(model, args.world_size, args.dist_bn == 'reduce')
 
             eval_metrics = validate(model, loader=loader_eval, loss_fn=validate_loss_fn, args=args, amp_autocast=amp_autocast,
-                                    accuracy_fn=validate_accuracy_fn)
+                                    accuracy_fn=validate_accuracy_fn, logger=_logger)
 
             if model_ema is not None and not args.model_ema_force_cpu:
                 if args.distributed and args.dist_bn in ('broadcast', 'reduce'):
                     distribute_bn(model_ema, args.world_size, args.dist_bn == 'reduce')
                 ema_eval_metrics = validate(
                     model_ema.module, loader_eval, validate_loss_fn, args, amp_autocast=amp_autocast, log_suffix=' (EMA)',
-                    accuracy_fn=validate_accuracy_fn)
+                    accuracy_fn=validate_accuracy_fn, logger=_logger)
                 eval_metrics = ema_eval_metrics
 
             if lr_scheduler is not None:
@@ -451,120 +481,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         _logger.info('*** Best metric: {0} (epoch {1})'.format(best_metric, best_epoch)) # pylint: disable=W1202
 
 
-def train_one_epoch( # pylint: disable=R0913, R0914, R0912, R0915, C0116
-        epoch, model, loader, optimizer, loss_fn, args,
-        lr_scheduler=None, saver=None, output_dir=None, amp_autocast=suppress,
-        loss_scaler=None, model_ema=None, mixup_fn=None):
-
-    if args.mixup_off_epoch and epoch >= args.mixup_off_epoch:
-        if args.prefetcher and loader.mixup_enabled:
-            loader.mixup_enabled = False
-        elif mixup_fn is not None:
-            mixup_fn.mixup_enabled = False
-
-    second_order = hasattr(optimizer, 'is_second_order') and optimizer.is_second_order
-    batch_time_m = AverageMeter()
-    data_time_m = AverageMeter()
-    losses_m = AverageMeter()
-
-    model.train()
-
-    end = time.time()
-    last_idx = len(loader) - 1
-    num_updates = epoch * len(loader)
-    for batch_idx, (input, target) in enumerate(loader): # pylint: disable=W0622
-        last_batch = batch_idx == last_idx
-        data_time_m.update(time.time() - end)
-        if not args.prefetcher:
-            input, target = input.cuda(), target.cuda()
-            if mixup_fn is not None:
-                input, target = mixup_fn(input, target)
-        if args.channels_last:
-            input = input.contiguous(memory_format=torch.channels_last) # pylint: disable=E1101
-
-        with amp_autocast():
-            output = model(input)
-            loss = loss_fn(output, target)
-
-        if not args.distributed:
-            losses_m.update(loss.item(), input.size(0))
-
-        optimizer.zero_grad()
-        if loss_scaler is not None:
-            loss_scaler(
-                loss, optimizer,
-                clip_grad=args.clip_grad, clip_mode=args.clip_mode,
-                parameters=model_parameters(model, exclude_head='agc' in args.clip_mode),
-                create_graph=second_order)
-        else:
-            loss.backward(create_graph=second_order)
-            if args.clip_grad is not None:
-                dispatch_clip_grad(
-                    model_parameters(model, exclude_head='agc' in args.clip_mode),
-                    value=args.clip_grad, mode=args.clip_mode)
-            optimizer.step()
-
-        if model_ema is not None:
-            model_ema.update(model)
-
-        torch.cuda.synchronize()
-        num_updates += 1
-        batch_time_m.update(time.time() - end)
-        if last_batch or batch_idx % args.log_interval == 0:
-            lrl = [param_group['lr'] for param_group in optimizer.param_groups]
-            lr = sum(lrl) / len(lrl) # pylint: disable=C0103
-
-            if args.distributed:
-                reduced_loss = reduce_tensor(loss.data, args.world_size)
-                losses_m.update(reduced_loss.item(), input.size(0))
-
-            if args.local_rank == 0:
-                _logger.info(
-                    'Train: {} [{:>4d}/{} ({:>3.0f}%)]  '
-                    'Loss: {loss.val:>9.6f} ({loss.avg:>6.4f})  '
-                    'Time: {batch_time.val:.3f}s, {rate:>7.2f}/s  '
-                    '({batch_time.avg:.3f}s, {rate_avg:>7.2f}/s)  '
-                    'LR: {lr:.3e}  '
-                    'Data: {data_time.val:.3f} ({data_time.avg:.3f})'.format(
-                        epoch,
-                        batch_idx, last_idx,
-                        100. * batch_idx / last_idx,
-                        loss=losses_m,
-                        batch_time=batch_time_m,
-                        rate=input.size(0) * args.world_size / batch_time_m.val,
-                        rate_avg=input.size(0) * args.world_size / batch_time_m.avg,
-                        lr=lr,
-                        data_time=data_time_m))
-
-                if args.save_images and output_dir:
-                    torchvision.utils.save_image(
-                        input,
-                        os.path.join(output_dir, 'train-batch-%d.jpg' % batch_idx),
-                        padding=0,
-                        normalize=True)
-
-        if saver is not None and args.recovery_interval and (
-                last_batch or (batch_idx + 1) % args.recovery_interval == 0):
-            saver.save_recovery(epoch, batch_idx=batch_idx)
-
-        if lr_scheduler is not None:
-            lr_scheduler.step_update(num_updates=num_updates, metric=losses_m.avg)
-
-        end = time.time()
-        # end for
-
-    if hasattr(optimizer, 'sync_lookahead'):
-        optimizer.sync_lookahead()
-
-    return OrderedDict([
-        ('train_loss', losses_m.avg),
-        ('train_time', batch_time_m.sum),
-        ('train_data_time', data_time_m.sum),
-        ('train_model_time', batch_time_m.sum - data_time_m.sum),
-        ])
-
-
-def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='', accuracy_fn=accuracy): # pylint: disable=R0913, R0914, C0116
+def validate_old(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='', accuracy_fn=accuracy): # pylint: disable=R0913, R0914, C0116
     acc_metric_1_name, acc_metric_2_name = 'SeqAcc', 'TokenAcc'
 
     if args.skip_validate:
@@ -594,7 +511,7 @@ def validate(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='',
             if args.channels_last:
                 input = input.contiguous(memory_format=torch.channels_last) # pylint: disable=E1101
 
-            with amp_autocast():
+            with amp_autocast(): # TODO implement for seq2seq models
                 output = model(input)
 
             # TODO what to do with below for, e.g., DeIT?
