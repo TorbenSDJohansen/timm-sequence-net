@@ -4,7 +4,7 @@
 """
 
 
-from torch import nn
+from torch import nn, Tensor
 
 
 class Seq2SeqCrossEntropy(nn.Module):
@@ -22,5 +22,20 @@ class Seq2SeqCrossEntropy(nn.Module):
         super().__init__()
         self.cross_entropy = nn.CrossEntropyLoss(ignore_index=pad_idx)
 
-    def forward(self, yhat, target): # pylint: disable=C0116
+    def forward(self, yhat: Tensor, target: Tensor) -> Tensor: # pylint: disable=C0116
+        return self.cross_entropy(yhat.permute(0, 2, 1), target[:, 1:])
+
+
+class LabelSmoothingSeq2SeqCrossEntropy(nn.Module):
+    ''' See `Seq2SeqCrossEntropy`, but with addition of option for label
+    smoothing.
+    '''
+    def __init__(self, pad_idx: int, smoothing: float):
+        super().__init__()
+        self.cross_entropy = nn.CrossEntropyLoss(
+            ignore_index=pad_idx,
+            label_smoothing=smoothing,
+            )
+
+    def forward(self, yhat: Tensor, target: Tensor) -> Tensor: # pylint: disable=C0116
         return self.cross_entropy(yhat.permute(0, 2, 1), target[:, 1:])
