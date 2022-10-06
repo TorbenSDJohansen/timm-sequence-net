@@ -11,6 +11,8 @@ import torch
 
 import numpy as np
 
+from .decoders import greedy_decode
+
 has_imutils = False # pylint: disable=C0103
 try:
     import imutils
@@ -300,7 +302,7 @@ def predict_sequence_v2( # pylint: disable=R0913, R0914
     """
     Obtain the predictions of a model on a dataset as well as the estimated
     probabilities of the entire sequence (assuming independence, i.e. estimated
-    as the product on token probabilities). Iterates over batches of a data
+    as the product of token probabilities). Iterates over batches of a data
     loader.
 
     Parameters

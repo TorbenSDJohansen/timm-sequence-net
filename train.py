@@ -31,9 +31,8 @@ from timm.models import (
 from timm.utils import (
     CheckpointSaver,
     NativeScaler,
-    distribute_bn, reduce_tensor,
+    distribute_bn,
     setup_default_logging,
-    AverageMeter, accuracy,
     ModelEmaV2,
     random_seed,
     get_outdir,
@@ -48,6 +47,7 @@ from timmsn.loss import (
     SoftTargetSequenceCrossEntropy,
     CTCLoss,
     Seq2SeqCrossEntropy,
+    LabelSmoothingSeq2SeqCrossEntropy,
     )
 from timmsn.utils import (
     sequence_accuracy,
@@ -182,9 +182,11 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         args.num_classes = model.num_classes
 
     if args.local_rank == 0:
-        # TODO add classifier name as well
-        _logger.info( # pylint: disable=W1202
-            f'Model {safe_model_name(args.model)} created, param count: {sum([m.numel() for m in model.parameters()])}')
+        _logger.info('Model {} created with classifier {}, param count: {}'.format( # pylint: disable=W1202
+            safe_model_name(args.model),
+            args.classifier,
+            sum([m.numel() for m in model.parameters()])),
+            )
 
     data_config = resolve_data_config(vars(args), model=model, verbose=args.local_rank == 0)
 
@@ -364,7 +366,10 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         # https://discuss.pytorch.org/t/ctc-loss-ctc-loss-not-support-float16/148800
         train_loss_fn = CTCLoss(blank_label=model.blank, width=model.width,
                                 num_classes=args.num_classes).cuda()
-    elif args.seq2seq:
+    elif args.seq2seq and args.smoothing:
+        train_loss_fn = LabelSmoothingSeq2SeqCrossEntropy(
+            pad_idx=PAD_IDX, smoothing=args.smoothing)
+    elif args.seq2seq and not args.smoothing:
         train_loss_fn = Seq2SeqCrossEntropy(pad_idx=PAD_IDX)
     elif args.smoothing:
         train_loss_fn = LabelSmoothingSequenceCrossEntropy(args.smoothing, True).cuda()
@@ -398,7 +403,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
                 str(data_config['input_size'][-1])
             ])
         output_dir = get_outdir(args.output if args.output else './output/train', exp_name)
-        decreasing = True if eval_metric == 'loss' else False
+        decreasing = eval_metric == 'loss'
         saver = CheckpointSaver(
             model=model, optimizer=optimizer, args=args, model_ema=model_ema, amp_scaler=loss_scaler,
             checkpoint_dir=output_dir, recovery_dir=output_dir, decreasing=decreasing, max_history=args.checkpoint_hist)
@@ -479,92 +484,6 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         pass
     if best_metric is not None:
         _logger.info('*** Best metric: {0} (epoch {1})'.format(best_metric, best_epoch)) # pylint: disable=W1202
-
-
-def validate_old(model, loader, loss_fn, args, amp_autocast=suppress, log_suffix='', accuracy_fn=accuracy): # pylint: disable=R0913, R0914, C0116
-    acc_metric_1_name, acc_metric_2_name = 'SeqAcc', 'TokenAcc'
-
-    if args.skip_validate:
-        metrics = OrderedDict([
-            ('eval_loss', None),
-            ('eval_' + acc_metric_1_name, None),
-            ('eval_' + acc_metric_2_name, None),
-            ])
-
-        return metrics
-
-    batch_time_m = AverageMeter()
-    losses_m = AverageMeter()
-    acc_metric_1_m = AverageMeter()
-    acc_metric_2_m = AverageMeter()
-
-    model.eval()
-
-    end = time.time()
-    last_idx = len(loader) - 1
-    with torch.no_grad():
-        for batch_idx, (input, target) in enumerate(loader): # pylint: disable=W0622
-            last_batch = batch_idx == last_idx
-            if not args.prefetcher:
-                input = input.cuda()
-                target = target.cuda()
-            if args.channels_last:
-                input = input.contiguous(memory_format=torch.channels_last) # pylint: disable=E1101
-
-            with amp_autocast(): # TODO implement for seq2seq models
-                output = model(input)
-
-            # TODO what to do with below for, e.g., DeIT?
-            # if isinstance(output, (tuple, list)) and not args.sequence_model:
-            #     output = output[0]
-
-            # augmentation reduction
-            reduce_factor = args.tta
-            if reduce_factor > 1:
-                # TODO keep below to remind later impl.?
-                # assert not args.sequence_model, 'TTA not implemented for sequence models'
-                output = output.unfold(0, reduce_factor, reduce_factor).mean(dim=2)
-                target = target[0:target.size(0):reduce_factor]
-
-            loss = loss_fn(output, target)
-
-            acc_metric_1, acc_metric_2 = accuracy_fn(output, target)
-
-            if args.distributed:
-                reduced_loss = reduce_tensor(loss.data, args.world_size)
-                acc_metric_1 = reduce_tensor(acc_metric_1, args.world_size)
-                acc_metric_2 = reduce_tensor(acc_metric_2, args.world_size)
-            else:
-                reduced_loss = loss.data
-
-            torch.cuda.synchronize()
-
-            losses_m.update(reduced_loss.item(), input.size(0))
-            acc_metric_1_m.update(acc_metric_1.item(), target.size(0))
-            acc_metric_2_m.update(acc_metric_2.item(), target.size(0))
-
-            batch_time_m.update(time.time() - end)
-            end = time.time()
-            if args.local_rank == 0 and (last_batch or batch_idx % args.log_interval == 0):
-                log_name = 'Test' + log_suffix
-                _logger.info(
-                    '{0}: [{1:>4d}/{2}]  '
-                    'Time: {batch_time.val:.3f} ({batch_time.avg:.3f})  '
-                    'Loss: {loss.val:>7.4f} ({loss.avg:>6.4f})  '
-                    '{acc_metric_1_name}: {acc_metric_1_m.val:>7.4f} ({acc_metric_1_m.avg:>7.4f})  '
-                    '{acc_metric_2_name}: {acc_metric_2_m.val:>7.4f} ({acc_metric_2_m.avg:>7.4f})'.format(
-                        log_name, batch_idx, last_idx, batch_time=batch_time_m,
-                        loss=losses_m, acc_metric_1_name=acc_metric_1_name,
-                        acc_metric_2_name=acc_metric_2_name,
-                        acc_metric_1_m=acc_metric_1_m, acc_metric_2_m=acc_metric_2_m))
-
-    metrics = OrderedDict([
-        ('eval_loss', losses_m.avg),
-        ('eval_' + acc_metric_1_name, acc_metric_1_m.avg),
-        ('eval_' + acc_metric_2_name, acc_metric_2_m.avg),
-        ])
-
-    return metrics
 
 
 if __name__ == '__main__':
