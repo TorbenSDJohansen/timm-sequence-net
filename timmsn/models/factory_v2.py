@@ -4,12 +4,39 @@
 """
 
 
+import importlib
+import inspect
+
 from typing import Union, List, Tuple
 
+import torch
+
+from timm.models.registry import _model_to_module
 from timm.models import create_model as timm_create_model
 
 from .helpers import load_checkpoint
 from .registry import is_classifier, list_classifiers, classifier_entrypoint
+
+
+def _find_fe_constructor_args(name: str) -> set:
+    ''' Very "hacky" method to obtain the **kwargs passable to a model from
+    timm (i.e. a feature extractor in this context), useful to identify which
+    variables one can pass to constructor as part of **kwargs.
+    '''
+    module_name = _model_to_module[name]
+    module = importlib.import_module(f'timm.models.{module_name}', package=None)
+    parts = [getattr(module, x) for x in dir(module)]
+    class_parts = [x for x in parts if inspect.isclass(x)]
+    nn_modules = [x for x in class_parts if issubclass(x, torch.nn.Module)]
+    varnames = [x.__init__.__code__.co_varnames for x in nn_modules]
+
+    unique_varnames = set()
+
+    for list_of_varnames in varnames:
+        for varname in list_of_varnames:
+            unique_varnames.add(varname)
+
+    return unique_varnames
 
 
 def create_model_v2(
@@ -36,10 +63,11 @@ def create_model_v2(
 
     kwargs['num_classes'] = None
 
-    # timm_create_model uses `img_size` as name. However, not all models have
-    # an arg 'img_size', so the below insertion breaks construction of such
-    # models, e.g., EfficientNetV2´, if not done conditionally.
-    if 'image_size' in kwargs:
+    # When constructing, e.g., ViTs, need to pass in appropriate img_size, but
+    # this is not always a permissible key word argument, such as for models
+    # including EfficientNetV2. Thus need to first identify whether img_size
+    # is a permissible key word argument.
+    if 'img_size' in _find_fe_constructor_args(feature_extractor_name):
         kwargs['img_size'] = image_size[1:]
 
     feature_extractor = timm_create_model(
