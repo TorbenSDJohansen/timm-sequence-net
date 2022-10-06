@@ -36,8 +36,11 @@ def create_model_v2(
 
     kwargs['num_classes'] = None
 
-    # FIXME timm_create_model uses `img_size` as name. Change this name or make sure to pass this if no `img_size` in **kwargs
-    kwargs['img_size'] = image_size[1:]
+    # timm_create_model uses `img_size` as name. However, not all models have
+    # an arg 'img_size', so the below insertion breaks construction of such
+    # models, e.g., EfficientNetV2´, if not done conditionally.
+    if 'image_size' in kwargs:
+        kwargs['img_size'] = image_size[1:]
 
     feature_extractor = timm_create_model(
         feature_extractor_name,
