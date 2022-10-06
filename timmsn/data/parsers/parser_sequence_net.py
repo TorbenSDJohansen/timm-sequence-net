@@ -450,7 +450,7 @@ def setup_sqnet_parser(
             data_info_test=data_info_test,
             )
     elif purpose == 'test':
-        parser = _setup_sqnet_test_parser(data_info_test, verbose)
+        parser = _setup_sqnet_test_parser(data_info, verbose)
     elif purpose == 'predict':
         parser = _setup_sqnet_predict_parser(data_info)
 
