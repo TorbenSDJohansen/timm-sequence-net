@@ -385,6 +385,82 @@ def predict_sequence_v2( # pylint: disable=R0913, R0914
     return preds, seq_prob, files, labels, digit_probs
 
 
+class PredictSequenceAR:
+    def __init__(
+            self,
+            max_len: int,
+            start_symbol: int,
+            end_symbol: int,
+            pad_idx: int,
+            ):
+        self.max_len = max_len
+        self.start_symbol = start_symbol
+        self.end_symbol = end_symbol
+        self.pad_idx = pad_idx
+
+    @torch.no_grad()
+    def __call__( # pylint: disable=R0913, R0914
+            self,
+            model: torch.nn.Module,
+            loader: torch.utils.data.DataLoader,
+            amp_autocast: type,
+            no_prefetcher: bool,
+            channels_last: bool,
+            retrieve_labels: bool = False,
+            ) -> (np.ndarray, np.ndarray, np.ndarray, np.ndarray or list):
+
+        preds = []
+        digit_probs = []
+        seq_prob = []
+        labels = []
+
+        if hasattr(loader.dataset.parser, 'files'):
+            files = loader.dataset.parser.files
+        else:
+            files = loader.dataset.parser.samples[:, 0]
+
+        for batch_idx, (image, target) in enumerate(loader, start=1):
+            if batch_idx % 10 == 0 or batch_idx == 1:
+                print(f'Predicting on batch {batch_idx} of {len(loader)}.')
+
+            if no_prefetcher:
+                target = target.cuda()
+                image = image.cuda()
+
+            if channels_last:
+                image = image.contiguous(memory_format=torch.channels_last) # pylint: disable=E1101
+
+            with amp_autocast():
+                for i in range(image.shape[0]):
+                    pred, prob = greedy_decode(
+                        model=model,
+                        image=image[i:(i + 1)],
+                        max_len=self.max_len,
+                        start_symbol=self.start_symbol,
+                        end_symbol=self.end_symbol,
+                        pad_sequences=True,
+                        pad_idx=self.pad_idx,
+                        )
+                    pred = pred.cpu().numpy()
+                    prob = prob.cpu().numpy()
+
+                    preds.append(pred)
+                    digit_probs.append(prob)
+                    seq_prob.append(np.prod(prob))
+
+            if retrieve_labels:
+                labels.append(target.cpu().numpy())
+
+        preds = np.concatenate(preds, axis=0)
+        digit_probs = np.concatenate(digit_probs, axis=0)
+        seq_prob = np.array(seq_prob)
+
+        if retrieve_labels:
+            labels = np.concatenate(labels)
+
+        return preds, seq_prob, files, labels, digit_probs
+
+
 def eval_sequence(
         targets: np.ndarray,
         preds: np.ndarray,

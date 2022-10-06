@@ -14,6 +14,7 @@ from .metrics import (
 from .results_util import (
     predict_sequence,
     predict_sequence_v2,
+    PredictSequenceAR,
     multiple_coverage_acc_plot,
     multiple_certainty_acc_plot,
     MontageMaker,
