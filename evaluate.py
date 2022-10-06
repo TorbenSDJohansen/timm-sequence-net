@@ -35,7 +35,7 @@ from timmsn.utils import (
     multiple_certainty_acc_plot,
     MontageMaker,
     )
-from timmsn.models import create_model
+from timmsn.models import create_model_v2
 from timmsn.data import create_loader
 from timmsn.data.parsers import setup_sqnet_parser, setup_bdatasets_parser
 
@@ -83,7 +83,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
             dataset=args.dataset,
             data_dir=args.data_dir,
             evalset=args.evalset,
-            formatter_name=args.formatter_name,
+            formatter_name=args.formatter,
             num_classes=args.num_classes,
             split=args.data_split,
             verbose=args.local_rank,
@@ -96,7 +96,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
             data_dir=args.data_dir,
             dataset_structure=args.dataset_structure,
             evalset=args.evalset,
-            formatter_name=args.formatter_name,
+            formatter_name=args.formatter,
             num_classes=args.num_classes,
             split=args.data_split,
             verbose=args.local_rank,
@@ -128,14 +128,17 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
         set_jit_legacy()
 
     # create model
-    model = create_model(
+    model = create_model_v2(
         args.model,
         sqnet_version=args.sqnet_version,
         pretrained=args.pretrained,
         num_classes=args.num_classes,
         in_chans=3,
         global_pool=args.gp,
-        scriptable=args.torchscript)
+        scriptable=args.torchscript,
+        image_size=args.input_size,
+        classifier_name=args.classifier,
+        )
     if args.num_classes is None:
         assert hasattr(model, 'num_classes'), 'Model must have `num_classes` attr if not set on cmd line/config.'
         args.num_classes = model.num_classes

@@ -345,8 +345,8 @@ def construct_parser(): # pylint: disable=R0915
                         help='Skip validation during training.')
     parser.add_argument('--classifier', type=str, default='multi_head',
                         help='Classifier choice, see timmsn.models.list_classifiers()')
-    parser.add_argument('--ctc', action='store_true', default=False, help='Use CTC loss')
-    parser.add_argument('--seq2seq', action='store_true', default=False, help='Use Seq2Seq loss')
+    parser.add_argument('--ctc', action='store_true', default=False, help='Use CTC loss, method to predict, etc.')
+    parser.add_argument('--seq2seq', action='store_true', default=False, help='Use Seq2Seq loss, method to predict, etc.')
 
     # TODO filetypes (perhaps see BYU projects, might be something there to grab)
 
