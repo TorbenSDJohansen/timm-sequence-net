@@ -31,6 +31,7 @@ from timm.utils import (
 # timmsn imports
 from timmsn.utils import (
     predict_sequence_v2,
+    PredictSequenceAR,
     multiple_coverage_acc_plot,
     multiple_certainty_acc_plot,
     MontageMaker,
@@ -38,6 +39,7 @@ from timmsn.utils import (
 from timmsn.models import create_model_v2
 from timmsn.data import create_loader
 from timmsn.data.parsers import setup_sqnet_parser, setup_bdatasets_parser
+from timmsn.data.formatters.constants import PAD_IDX, BOS_IDX, EOS_IDX
 
 # other imports
 from argparser import parse_args
@@ -129,7 +131,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
 
     # create model
     model = create_model_v2(
-        args.model,
+        feature_extractor_name=args.model,
         sqnet_version=args.sqnet_version,
         pretrained=args.pretrained,
         num_classes=args.num_classes,
@@ -187,7 +189,19 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
 
     model.eval()
 
-    preds, seq_prob, files, labels, digit_probs = predict_sequence_v2(
+    if args.seq2seq:
+        predict_fn = PredictSequenceAR(
+            max_len=len(args.num_classes),
+            start_symbol=BOS_IDX,
+            end_symbol=EOS_IDX,
+            pad_idx=PAD_IDX,
+            )
+    elif args.ctc:
+        raise NotImplementedError
+    else:
+        predict_fn = predict_sequence_v2
+
+    preds, seq_prob, files, labels, digit_probs = predict_fn(
         model=model,
         loader=loader,
         amp_autocast=amp_autocast,
@@ -210,7 +224,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     acc = 100 * (pred_df['label'] == pred_df['pred']).mean()
     print(f'Accuracy: {acc}%.')
 
-    if args.return_individual_probs:
+    if args.return_individual_probs: # Predictions from
         for i, probs in enumerate(digit_probs.T):
             pred_df[f'prob_{i}'] = probs
 
