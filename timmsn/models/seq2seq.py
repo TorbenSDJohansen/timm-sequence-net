@@ -12,7 +12,11 @@ from .layers import TransformerDecoder
 from .registry import register_classifier
 
 
-__all__ = ['seq2seq_l3_h8_512']
+__all__ = [
+    'seq2seq_l3_h8_512',
+    'seq2seq_l2_h8_512',
+    'seq2seq_l1_h8_512',
+    ]
 
 class ImageSeq2Seq(nn.Module):
     def __init__(
@@ -92,6 +96,40 @@ class ImageSeq2Seq(nn.Module):
         out = self.decoder(memory, target, target_mask, target_padding_mask)
 
         return out # (B, Seq[target], vocab_size)
+
+
+@register_classifier
+def seq2seq_l1_h8_512(
+        feature_extractor: nn.Module,
+        num_classes: List[int],
+        drop_rate: Optional[float] = None,
+        **kwargs, # pylint: disable=W0613
+        ):
+    return ImageSeq2Seq(
+        feature_extractor=feature_extractor,
+        num_classes=num_classes,
+        num_decoder_layers=1,
+        num_decoder_heads=8,
+        dim_feedforward=512,
+        drop_rate=drop_rate,
+        )
+
+
+@register_classifier
+def seq2seq_l2_h8_512(
+        feature_extractor: nn.Module,
+        num_classes: List[int],
+        drop_rate: Optional[float] = None,
+        **kwargs, # pylint: disable=W0613
+        ):
+    return ImageSeq2Seq(
+        feature_extractor=feature_extractor,
+        num_classes=num_classes,
+        num_decoder_layers=2,
+        num_decoder_heads=8,
+        dim_feedforward=512,
+        drop_rate=drop_rate,
+        )
 
 
 @register_classifier
