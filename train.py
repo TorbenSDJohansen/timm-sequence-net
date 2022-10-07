@@ -358,7 +358,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     if args.ctc and args.seq2seq:
         raise ValueError('Not possible to enable CTC and seq2seq at once')
     if args.ctc and args.smoothing:
-        print('WARNING: CTC and smoothing enables, but smoothing not used with CTC')
+        _logger.warning('WARNING: CTC and smoothing enabled, but smoothing not used with CTC')
 
     # setup loss function
     if mixup_active:
@@ -367,6 +367,10 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         # FIXME does not work with --amp
         # -> RuntimeError: "ctc_loss_cuda" not implemented for 'Half'
         # https://discuss.pytorch.org/t/ctc-loss-ctc-loss-not-support-float16/148800
+        # Note that train loop works, but the `loss = loss_fn(output, target)`
+        # part of validate breaks, as it is not placed within the context of
+        # the `with amp_autocast():` block due to the conditional TTA in
+        # between.
         train_loss_fn = CTCLoss(
             blank_label=model.blank,
             width=model.width,
@@ -374,7 +378,8 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
             ).cuda()
     elif args.seq2seq and args.smoothing:
         train_loss_fn = LabelSmoothingSeq2SeqCrossEntropy(
-            pad_idx=PAD_IDX, smoothing=args.smoothing)
+            pad_idx=PAD_IDX, smoothing=args.smoothing,
+            )
     elif args.seq2seq and not args.smoothing:
         train_loss_fn = Seq2SeqCrossEntropy(pad_idx=PAD_IDX)
     elif args.smoothing:
@@ -413,7 +418,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         saver = CheckpointSaver(
             model=model, optimizer=optimizer, args=args, model_ema=model_ema, amp_scaler=loss_scaler,
             checkpoint_dir=output_dir, recovery_dir=output_dir, decreasing=decreasing, max_history=args.checkpoint_hist)
-        with open(os.path.join(output_dir, 'args.yaml'), 'w') as f: # pylint: disable=C0103
+        with open(os.path.join(output_dir, 'args.yaml'), 'w') as f: # pylint: disable=C0103, W1514
             f.write(args_text)
 
     if args.log_wandb and args.local_rank == 0:
