@@ -278,6 +278,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
         else:
             _logger.warning('You have requested to create cv2 montage but package not found.')
 
+
 def main():
     setup_default_logging()
     args, _ = parse_args()

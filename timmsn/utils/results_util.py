@@ -385,7 +385,21 @@ def predict_sequence_v2( # pylint: disable=R0913, R0914
     return preds, seq_prob, files, labels, digit_probs
 
 
-class PredictSequenceAR:
+class PredictSequenceAR: # pylint: disable=R0903
+    """ Setup for auto-regressive sequence prediction using greedy decoding.
+
+    Parameters
+    ----------
+    max_len : int
+        Maximum length of sequences; all are padded to this length if shorter.
+    start_symbol : int
+        Beginning of sequence symbol to use as start.
+    end_symbol : int
+        End of sequence symbol to stop decoding.
+    pad_idx : int
+        Value to use for padding.
+
+    """
     def __init__(
             self,
             max_len: int,
@@ -408,7 +422,51 @@ class PredictSequenceAR:
             channels_last: bool,
             retrieve_labels: bool = False,
             ) -> (np.ndarray, np.ndarray, np.ndarray, np.ndarray or list):
+        """
+        Obtain the predictions of a model on a dataset as well as the estimated
+        probabilities of the entire sequence (assuming independence, i.e.
+        estimated as the product of token probabilities). Iterates over batches
+        of a data loader. Obtains predictions in an auto-regressive way using
+        greedy decoding.
 
+        Parameters
+        ----------
+        model : torch.nn.Module
+            Neural network model.
+        loader : torch.utils.data.DataLoader
+            DataLoader to iterate over for batches.
+        amp_autocast : type
+            Type of AMP to use (can be no AMP).
+        no_prefetcher : bool
+            Whether loader uses prefetcher.
+        channels_last : bool
+            Whether to use channels last layout (C H W -> H W C).
+        retrieve_labels : bool
+            Whether to retrieve the labels from the DataLoader. Note that these may
+            not always exist, hence the option NOT to retrieve labels. The default
+            is False.
+
+        Returns
+        -------
+        preds : np.ndarray
+            Array of shape (number of observations, length of sequence) with the
+            predictions for each element in each sequence.
+        seq_prob : np.ndarray
+            Array of shape (number of observations,) with the estimated certainty
+            of the specific prediction, calculated as the product of the
+            certainties of the predictions of the individual elements of the
+            sequence.
+        files : np.ndarray
+            Array of shape (number of observations,) with the filenames, including
+            the full path to the file.
+        labels : np.ndarray or empty list
+            Array of shape (number of observations,) with labels or, provided
+            `retrieve_labels` is False, an empty list.
+        digit_probs : np.ndarray
+            Array of shape (number of observations, length of sequence) with the
+            predicted probabilities for each element in each sequence.
+
+        """
         preds = []
         digit_probs = []
         seq_prob = []
@@ -461,7 +519,19 @@ class PredictSequenceAR:
         return preds, seq_prob, files, labels, digit_probs
 
 
-class PredictSequenceCTC:
+class PredictSequenceCTC: # pylint: disable=R0903
+    """ Setup for sequence prediction from CTC-trained model.
+
+    Parameters
+    ----------
+    blank : int
+        Value used to indicate "blank" element prediction; remove those.
+    max_len : int
+        Maximum length of sequences; all are padded to this length if shorter.
+    pad_idx : int
+        Value to use for padding.
+
+    """
     def __init__(self, blank: int, max_len: int, pad_idx: int):
         self.blank = blank
         self.max_len = max_len
@@ -477,6 +547,51 @@ class PredictSequenceCTC:
             channels_last: bool,
             retrieve_labels: bool = False,
             ) -> (np.ndarray, np.ndarray, np.ndarray, np.ndarray or list):
+        """
+        Obtain the predictions of a model on a dataset as well as the estimated
+        probabilities of the entire sequence (assuming independence, i.e.
+        estimated as the product of token probabilities). Iterates over batches
+        of a data loader. Obtains predictions by "decoding" a model trained
+        using CTC loss, i.e. remove the "blank" element predictions.
+
+        Parameters
+        ----------
+        model : torch.nn.Module
+            Neural network model.
+        loader : torch.utils.data.DataLoader
+            DataLoader to iterate over for batches.
+        amp_autocast : type
+            Type of AMP to use (can be no AMP).
+        no_prefetcher : bool
+            Whether loader uses prefetcher.
+        channels_last : bool
+            Whether to use channels last layout (C H W -> H W C).
+        retrieve_labels : bool
+            Whether to retrieve the labels from the DataLoader. Note that these may
+            not always exist, hence the option NOT to retrieve labels. The default
+            is False.
+
+        Returns
+        -------
+        preds : np.ndarray
+            Array of shape (number of observations, length of sequence) with the
+            predictions for each element in each sequence.
+        seq_prob : np.ndarray
+            Array of shape (number of observations,) with the estimated certainty
+            of the specific prediction, calculated as the product of the
+            certainties of the predictions of the individual elements of the
+            sequence.
+        files : np.ndarray
+            Array of shape (number of observations,) with the filenames, including
+            the full path to the file.
+        labels : np.ndarray or empty list
+            Array of shape (number of observations,) with labels or, provided
+            `retrieve_labels` is False, an empty list.
+        digit_probs : np.ndarray
+            Array of shape (number of observations, length of sequence) with the
+            predicted probabilities for each element in each sequence.
+
+        """
         preds = []
         digit_probs = []
         seq_prob = []
