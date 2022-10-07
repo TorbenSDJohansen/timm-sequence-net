@@ -98,6 +98,17 @@ class ImageSeq2Seq(nn.Module):
         return out # (B, Seq[target], vocab_size)
 
 
+class ImageConv2Seq(ImageSeq2Seq):
+    ''' Use when encoder is a convolutional network and thus the forward
+    features method returns shape [B, C, H, W]
+    '''
+    def encode(self, image: Tensor): # encoder pass, pylint: disable=C0116
+        out = self.encoder.forward_features(image)
+        out = out.flatten(2).transpose(1, 2)
+
+        return out
+
+
 @register_classifier
 def seq2seq_l1_h8_512(
         feature_extractor: nn.Module,
@@ -140,6 +151,23 @@ def seq2seq_l3_h8_512(
         **kwargs, # pylint: disable=W0613
         ):
     return ImageSeq2Seq(
+        feature_extractor=feature_extractor,
+        num_classes=num_classes,
+        num_decoder_layers=3,
+        num_decoder_heads=8,
+        dim_feedforward=512,
+        drop_rate=drop_rate,
+        )
+
+
+@register_classifier
+def conv2seq_l3_h8_512(
+        feature_extractor: nn.Module,
+        num_classes: List[int],
+        drop_rate: Optional[float] = None,
+        **kwargs, # pylint: disable=W0613
+        ):
+    return ImageConv2Seq(
         feature_extractor=feature_extractor,
         num_classes=num_classes,
         num_decoder_layers=3,
