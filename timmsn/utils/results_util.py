@@ -462,8 +462,10 @@ class PredictSequenceAR:
 
 
 class PredictSequenceCTC:
-    def __init__(self, blank: int): # TODO padding arg to pad to same length for all at back?
+    def __init__(self, blank: int, max_len: int, pad_idx: int):
         self.blank = blank
+        self.max_len = max_len
+        self.pad_idx = pad_idx
 
     @torch.no_grad()
     def __call__( # pylint: disable=R0913, R0914
@@ -500,7 +502,6 @@ class PredictSequenceCTC:
                 out = model(image).detach()
                 raw_pred = torch.argmax(out, dim=2).detach() # pylint: disable=E1101
                 raw_prob = torch.max(torch.nn.functional.softmax(out, dim=2), dim=2)[0].detach() # pylint: disable=E1101
-                # raw_prob, raw_pred = torch.max(output, dim=2)
 
             for i in range(image.shape[0]):
                 where_not_blank = [
@@ -509,12 +510,14 @@ class PredictSequenceCTC:
                 pred = raw_pred[i, where_not_blank].cpu().numpy()
                 prob = raw_prob[i, where_not_blank].cpu().numpy()
 
-                preds.append(pred)
-                digit_probs.append(prob)
-                seq_prob.append(np.prod(prob))
+                if len(pred) < self.max_len:
+                    diff = self.max_len - len(pred)
+                    pred = np.concatenate([pred, [self.pad_idx] * diff])
+                    prob = np.concatenate([prob, [1.0] * diff])
 
-                # TODO add padding or at least option to add padding, lenghts
-                # are current {9, 10, 11}
+                preds.append(pred.reshape(1, self.max_len))
+                digit_probs.append(prob.reshape(1, self.max_len))
+                seq_prob.append(np.prod(prob))
 
             if retrieve_labels:
                 labels.append(target.cpu().numpy())

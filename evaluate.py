@@ -198,8 +198,11 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
             pad_idx=PAD_IDX,
             )
     elif args.ctc:
-        assert hasattr(model, 'blank'), 'model must include blank label attr when using CTC decoding, are you not using a CTC model?'
-        predict_fn = PredictSequenceCTC(blank=model.blank)
+        predict_fn = PredictSequenceCTC( # TODO change CTC formatter to use the global IDXs etc., right now messy
+            blank=model.blank,
+            max_len=model.width,
+            pad_idx=max(args.num_classes) - 1,
+            )
     else:
         predict_fn = predict_sequence_v2
 
