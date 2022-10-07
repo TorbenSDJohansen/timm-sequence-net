@@ -461,6 +461,74 @@ class PredictSequenceAR:
         return preds, seq_prob, files, labels, digit_probs
 
 
+class PredictSequenceCTC:
+    def __init__(self, blank: int): # TODO padding arg to pad to same length for all at back?
+        self.blank = blank
+
+    @torch.no_grad()
+    def __call__( # pylint: disable=R0913, R0914
+            self,
+            model: torch.nn.Module,
+            loader: torch.utils.data.DataLoader,
+            amp_autocast: type,
+            no_prefetcher: bool,
+            channels_last: bool,
+            retrieve_labels: bool = False,
+            ) -> (np.ndarray, np.ndarray, np.ndarray, np.ndarray or list):
+        preds = []
+        digit_probs = []
+        seq_prob = []
+        labels = []
+
+        if hasattr(loader.dataset.parser, 'files'):
+            files = loader.dataset.parser.files
+        else:
+            files = loader.dataset.parser.samples[:, 0]
+
+        for batch_idx, (image, target) in enumerate(loader, start=1):
+            if batch_idx % 10 == 0 or batch_idx == 1:
+                print(f'Predicting on batch {batch_idx} of {len(loader)}.')
+
+            if no_prefetcher:
+                target = target.cuda()
+                image = image.cuda()
+
+            if channels_last:
+                image = image.contiguous(memory_format=torch.channels_last) # pylint: disable=E1101
+
+            with amp_autocast():
+                out = model(image).detach()
+                raw_pred = torch.argmax(out, dim=2).detach() # pylint: disable=E1101
+                raw_prob = torch.max(torch.nn.functional.softmax(out, dim=2), dim=2)[0].detach() # pylint: disable=E1101
+                # raw_prob, raw_pred = torch.max(output, dim=2)
+
+            for i in range(image.shape[0]):
+                where_not_blank = [
+                    idx for idx, p in enumerate(raw_pred[i]) if p != self.blank
+                    ]
+                pred = raw_pred[i, where_not_blank].cpu().numpy()
+                prob = raw_prob[i, where_not_blank].cpu().numpy()
+
+                preds.append(pred)
+                digit_probs.append(prob)
+                seq_prob.append(np.prod(prob))
+
+                # TODO add padding or at least option to add padding, lenghts
+                # are current {9, 10, 11}
+
+            if retrieve_labels:
+                labels.append(target.cpu().numpy())
+
+        preds = np.concatenate(preds, axis=0)
+        digit_probs = np.concatenate(digit_probs, axis=0)
+        seq_prob = np.array(seq_prob)
+
+        if retrieve_labels:
+            labels = np.concatenate(labels)
+
+        return preds, seq_prob, files, labels, digit_probs
+
+
 def eval_sequence(
         targets: np.ndarray,
         preds: np.ndarray,

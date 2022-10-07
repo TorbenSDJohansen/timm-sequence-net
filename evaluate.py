@@ -32,6 +32,7 @@ from timm.utils import (
 from timmsn.utils import (
     predict_sequence_v2,
     PredictSequenceAR,
+    PredictSequenceCTC,
     multiple_coverage_acc_plot,
     multiple_certainty_acc_plot,
     MontageMaker,
@@ -197,7 +198,8 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
             pad_idx=PAD_IDX,
             )
     elif args.ctc:
-        raise NotImplementedError
+        assert hasattr(model, 'blank'), 'model must include blank label attr when using CTC decoding, are you not using a CTC model?'
+        predict_fn = PredictSequenceCTC(blank=model.blank)
     else:
         predict_fn = predict_sequence_v2
 
