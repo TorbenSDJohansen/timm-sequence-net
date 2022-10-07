@@ -353,9 +353,12 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         pin_memory=args.pin_mem,
     )
 
-    # FIXME check not issue related to, e.g., ctc + smoothing active
-    # -> think ORDER, to make sure CTC overrides smoothing etc
-    # Also, cannot have ctc and seq2seq active at one, etc.
+    if mixup_active and (args.ctc or args.seq2seq):
+        raise ValueError('Mixup not implemented for ctc and seq2seq models')
+    if args.ctc and args.seq2seq:
+        raise ValueError('Not possible to enable CTC and seq2seq at once')
+    if args.ctc and args.smoothing:
+        print('WARNING: CTC and smoothing enables, but smoothing not used with CTC')
 
     # setup loss function
     if mixup_active:
@@ -364,8 +367,11 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         # FIXME does not work with --amp
         # -> RuntimeError: "ctc_loss_cuda" not implemented for 'Half'
         # https://discuss.pytorch.org/t/ctc-loss-ctc-loss-not-support-float16/148800
-        train_loss_fn = CTCLoss(blank_label=model.blank, width=model.width,
-                                num_classes=args.num_classes).cuda()
+        train_loss_fn = CTCLoss(
+            blank_label=model.blank,
+            width=model.width,
+            num_classes=args.num_classes,
+            ).cuda()
     elif args.seq2seq and args.smoothing:
         train_loss_fn = LabelSmoothingSeq2SeqCrossEntropy(
             pad_idx=PAD_IDX, smoothing=args.smoothing)
@@ -477,7 +483,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
             if saver is not None:
                 # save proper checkpoint with eval metric
-                save_metric = -1 / epoch if args.skip_validate else eval_metrics[eval_metric]
+                save_metric = -1 / (epoch + 1) if args.skip_validate else eval_metrics[eval_metric]
                 best_metric, best_epoch = saver.save_checkpoint(epoch, metric=save_metric)
 
     except KeyboardInterrupt:
