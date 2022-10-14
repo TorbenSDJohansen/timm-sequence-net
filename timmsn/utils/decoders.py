@@ -82,3 +82,92 @@ def greedy_decode(
         prob_seq = torch.cat([prob_seq, torch.ones(1, diff).fill_(1.0).type(torch.long).cuda()], dim=1) # pylint: disable=E1101
 
     return seq, prob_seq
+
+
+def beam_search_decode(
+        model: nn.Module,
+        image: Tensor,
+        max_len: int,
+        start_symbol: int,
+        end_symbol: int,
+        beam_size: int,
+        pad_sequences: bool = False,
+        pad_idx: int = None,
+        ) -> Tensor:
+    memory = model.encode(image) # [1, SeqLen, NumFeatures]
+    memory = memory.repeat(beam_size, 1, 1) # [beam_size, SeqLen, NumFeatures]
+
+    # Initialize sequences by placing BoS symbols (one for each beam).
+    seq = torch.ones(beam_size, 1).fill_(start_symbol).type(torch.long).cuda() # pylint: disable=E1101
+    prob_seq = torch.ones(beam_size, 1).fill_(1.0).type(torch.long).cuda() # pylint: disable=E1101
+
+    # Keep track of sequence scores
+    seq_scores = torch.ones(beam_size).to(torch.float32).to('cuda')
+
+    # As sequences are finished, reduce the remaining beam size and work on
+    # only sequences not yet finished
+    remaining_beam_size = beam_size
+    completed_seqs = []
+    completed_seqs_scores = []
+    
+    # TODO how to compare a completed sequence against one still in progress?
+    # Current sum method is not likely to lead to proper comparison
+
+    for i in range(max_len - 1):
+        target_mask = generate_square_subsequent_mask(seq.shape[1], 'cuda').type(torch.bool) # pylint: disable=E1101
+
+        out = model.decode(
+            memory=memory,
+            target=seq,
+            target_mask=target_mask,
+            target_padding_mask=None,
+            )[:, -1, :] # Only use the prediction for the next token in seq
+
+        # TODO log_softmax or softmax here? Probably need log to proper use of
+        # summation later on when updated seq_scores
+        scores = torch.nn.functional.log_softmax(out, dim=1).detach() # [beam_size, LexSize]
+        scores = seq_scores.unsqueeze(1).expand_as(scores) + scores
+
+        if i == 0:
+            # Since first iteration, all `beam_size` elements of `scores` are
+            # identical, and so to not pick the same next token no matter what
+            # we only look at the first element of `scores` to select our next
+            # candidates
+            seq_scores, propositions = torch.topk(scores[0], k=beam_size)
+        else:
+            # Since no longer the first iteration, pick jointly from all
+            # possible combinations by viewing `scores` as one long vector
+            # rather than a tensor of shape [beam_size, LexSize]
+            seq_scores, propositions = torch.topk(scores.view(-1), k=beam_size)
+
+        # To get proper indices of propositions we then need to map back by
+        # modular division using vocabulary size, Note that this does nothing
+        # in the case when i == 0 as all the propositions will be less than
+        # the vocabulary size
+        next_tokens = propositions % out.size(-1)
+
+        # We also need to keep track of which sequences are to be extended,
+        # here done by integer division to find which sequences the new
+        # propositions come from
+        extended_seqs = torch.div(propositions, out.size(-1), rounding_mode='floor')
+
+        # Use the new tokens combined with information on which of the current
+        # sequences should be extended to build new sequences
+        seq = torch.cat([seq[extended_seqs], next_tokens.unsqueeze(1)], dim=1)
+        
+        new_probs = torch.nn.functional.softmax(out, dim=1).detach().view(-1)[propositions]
+        prob_seq = torch.cat([prob_seq[extended_seqs], new_probs.unsqueeze(1)], dim=1)
+
+        completed_seqs.extend([x for i, x in enumerate(seq) if next_tokens[i] == end_symbol])
+        print(f'{i} \n {completed_seqs}')
+        remaining_seqs = 
+
+
+    # TODO currently not keeping track of when to stop iteration on each seq
+    # which means we keep extended sequences even after an EOS_IDX has been
+    # places
+
+    # TODO pad here, see greedy_decode for impl
+
+
+    raise NotImplementedError
