@@ -22,4 +22,4 @@ from .results_util import (
     )
 from .log_util import initial_log, update_summary
 from .masking import create_mask, generate_square_subsequent_mask
-from .decoders import greedy_decode
+from .decoders import greedy_decode, beam_search_decode

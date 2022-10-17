@@ -66,7 +66,7 @@ def greedy_decode(
             )[:, -1:, :] # Only use the prediction for the next token in seq
 
         next_token = torch.argmax(out, dim=2).detach() # pylint: disable=E1101
-        next_prob = torch.max(torch.nn.functional.softmax(out, dim=2), dim=2)[0].detach() # pylint: disable=E1101
+        next_prob = torch.max(nn.functional.softmax(out, dim=2), dim=2)[0].detach() # pylint: disable=E1101
 
         # Extend sequence by adding prediction of next token.
         seq = torch.cat([seq, next_token], dim=1) # pylint: disable=E1101
@@ -102,16 +102,13 @@ def beam_search_decode(
     prob_seq = torch.ones(beam_size, 1).fill_(1.0).type(torch.long).cuda() # pylint: disable=E1101
 
     # Keep track of sequence scores
-    seq_scores = torch.ones(beam_size).to(torch.float32).to('cuda')
+    seq_scores = torch.ones(beam_size).to(torch.float32).to('cuda') # pylint: disable=E1101
 
     # As sequences are finished, reduce the remaining beam size and work on
     # only sequences not yet finished
-    remaining_beam_size = beam_size
     completed_seqs = []
-    completed_seqs_scores = []
-    
-    # TODO how to compare a completed sequence against one still in progress?
-    # Current sum method is not likely to lead to proper comparison
+    completed_seqs_prob = []
+    completes_seqs_scores = []
 
     for i in range(max_len - 1):
         target_mask = generate_square_subsequent_mask(seq.shape[1], 'cuda').type(torch.bool) # pylint: disable=E1101
@@ -123,9 +120,7 @@ def beam_search_decode(
             target_padding_mask=None,
             )[:, -1, :] # Only use the prediction for the next token in seq
 
-        # TODO log_softmax or softmax here? Probably need log to proper use of
-        # summation later on when updated seq_scores
-        scores = torch.nn.functional.log_softmax(out, dim=1).detach() # [beam_size, LexSize]
+        scores = nn.functional.log_softmax(out, dim=1).detach() # [beam_size, LexSize]
         scores = seq_scores.unsqueeze(1).expand_as(scores) + scores
 
         if i == 0:
@@ -133,15 +128,15 @@ def beam_search_decode(
             # identical, and so to not pick the same next token no matter what
             # we only look at the first element of `scores` to select our next
             # candidates
-            seq_scores, propositions = torch.topk(scores[0], k=beam_size)
+            seq_scores, propositions = torch.topk(scores[0], k=beam_size) # pylint: disable=E1101
         else:
             # Since no longer the first iteration, pick jointly from all
             # possible combinations by viewing `scores` as one long vector
             # rather than a tensor of shape [beam_size, LexSize]
-            seq_scores, propositions = torch.topk(scores.view(-1), k=beam_size)
+            seq_scores, propositions = torch.topk(scores.view(-1), k=beam_size) # pylint: disable=E1101
 
         # To get proper indices of propositions we then need to map back by
-        # modular division using vocabulary size, Note that this does nothing
+        # modular division using vocabulary size. Note that this does nothing
         # in the case when i == 0 as all the propositions will be less than
         # the vocabulary size
         next_tokens = propositions % out.size(-1)
@@ -149,25 +144,50 @@ def beam_search_decode(
         # We also need to keep track of which sequences are to be extended,
         # here done by integer division to find which sequences the new
         # propositions come from
-        extended_seqs = torch.div(propositions, out.size(-1), rounding_mode='floor')
+        extended_seqs = torch.div(propositions, out.size(-1), rounding_mode='floor') # pylint: disable=E1101
 
         # Use the new tokens combined with information on which of the current
         # sequences should be extended to build new sequences
-        seq = torch.cat([seq[extended_seqs], next_tokens.unsqueeze(1)], dim=1)
-        
-        new_probs = torch.nn.functional.softmax(out, dim=1).detach().view(-1)[propositions]
-        prob_seq = torch.cat([prob_seq[extended_seqs], new_probs.unsqueeze(1)], dim=1)
+        seq = torch.cat([seq[extended_seqs], next_tokens.unsqueeze(1)], dim=1) # pylint: disable=E1101
 
-        completed_seqs.extend([x for i, x in enumerate(seq) if next_tokens[i] == end_symbol])
-        print(f'{i} \n {completed_seqs}')
-        remaining_seqs = 
+        new_probs = nn.functional.softmax(out, dim=1).detach().view(-1)[propositions]
+        prob_seq = torch.cat([prob_seq[extended_seqs], new_probs.unsqueeze(1)], dim=1) # pylint: disable=E1101
 
+        # True/False mask for new completed sequences
+        mask_new_completions = (seq[:, -1] == end_symbol)
 
-    # TODO currently not keeping track of when to stop iteration on each seq
-    # which means we keep extended sequences even after an EOS_IDX has been
-    # places
+        # Add new completed sequences (and scores)
+        # completed_seqs.extend([x for x in seq[mask_new_completions]])
+        # completed_seqs_prob.extend([x for x in prob_seq[mask_new_completions]])
+        # completes_seqs_scores.extend([x for x in seq_scores[mask_new_completions]])
+        completed_seqs.extend(list(seq[mask_new_completions]))
+        completed_seqs_prob.extend(list(prob_seq[mask_new_completions]))
+        completes_seqs_scores.extend(list(seq_scores[mask_new_completions]))
 
-    # TODO pad here, see greedy_decode for impl
+        # Reduce `beam_size` and end iteration if no remaining beams.
+        beam_size -= mask_new_completions.sum().item()
 
+        if beam_size == 0:
+            break # All sequences reached `end_symbol`
 
-    raise NotImplementedError
+        # For all new completed sequences stop iteration
+        memory = memory[~mask_new_completions]
+        seq = seq[~mask_new_completions]
+        prob_seq = prob_seq[~mask_new_completions]
+        seq_scores = seq_scores[~mask_new_completions]
+
+    # TODO how to select which of the completes sequences is best? Each new add
+    # can only descrease the value, and thus longer sequences are punished more
+    # than shorter ones. Somehow incorporate length of sequence in compaison?
+    # Currently not included
+    best_seq = completes_seqs_scores.index(max(completes_seqs_scores))
+    seq = completed_seqs[best_seq].unsqueeze(0)
+    prob_seq = completed_seqs_prob[best_seq].unsqueeze(0)
+
+    if pad_sequences and seq.shape[1] < max_len:
+        assert pad_idx is not None, 'need to provide value to use for padding'
+        diff = max_len - seq.shape[1]
+        seq = torch.cat([seq, torch.ones(1, diff).fill_(pad_idx).type(torch.long).cuda()], dim=1) # pylint: disable=E1101
+        prob_seq = torch.cat([prob_seq, torch.ones(1, diff).fill_(1.0).type(torch.long).cuda()], dim=1) # pylint: disable=E1101
+
+    return seq, prob_seq # TODO potentially add option to return topk seqs
