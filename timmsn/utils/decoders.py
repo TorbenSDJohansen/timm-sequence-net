@@ -4,6 +4,8 @@
 """
 
 
+from functools import partial
+
 import torch
 
 from torch import nn, Tensor
@@ -19,7 +21,7 @@ def greedy_decode(
         end_symbol: int,
         pad_sequences: bool = False,
         pad_idx: int = None,
-        ) -> Tensor:
+        ) -> (Tensor, Tensor):
     """
     Generate prediction of sequence from image using greedy decoding. Model
     must include methods encode and decode, e.g., seq2seq model.
@@ -41,12 +43,14 @@ def greedy_decode(
     pad_sequences : bool
         Whether to pad all sequences to length `max_len.
     pad_idx : int
-        Value to use for padding when `pad_seauences` is True.
+        Value to use for padding when `pad_sequences` is True.
 
     Returns
     -------
-    Tensor
+    seq: Tensor
         Decoded sequence from image of shape [1, LENGTH <= `max_len`].
+    prob_seq: Tensor
+        Probability for each element of `seq`.
 
     """
     memory = model.encode(image)
@@ -93,7 +97,40 @@ def beam_search_decode(
         beam_size: int,
         pad_sequences: bool = False,
         pad_idx: int = None,
-        ) -> Tensor:
+        ) -> (Tensor, Tensor):
+    """
+    Generate prediction of sequence from image using beam search decoding.
+    Model must include methods encode and decode, e.g., seq2seq model.
+
+    Parameters
+    ----------
+    model : nn.Module
+        Neural network with encode and decode methods, e.g., seq2seq model.
+    image : Tensor
+        Input image of shape [1, 3, WIDTH, HEIGHT], i.e. with batch dimension
+        but with "batch size" 1.
+    max_len : int
+        Maximum length of sequence, i.e., predict at most max_len tokens,
+        where this includes BoS token.
+    start_symbol : int
+        Token used fo BoS.
+    end_symbol : int
+        Token used for EoS.
+    beam_size : int
+        Size of beam search, i.e. how many sequences to keep/consider.
+    pad_sequences : bool
+        Whether to pad all sequences to length `max_len.
+    pad_idx : int
+        Value to use for padding when `pad_sequences` is True.
+
+    Returns
+    -------
+    seq: Tensor
+        Decoded sequence from image of shape [1, LENGTH <= `max_len`].
+    prob_seq: Tensor
+        Probability for each element of `seq`.
+
+    """
     memory = model.encode(image) # [1, SeqLen, NumFeatures]
     memory = memory.repeat(beam_size, 1, 1) # [beam_size, SeqLen, NumFeatures]
 
@@ -191,3 +228,39 @@ def beam_search_decode(
         prob_seq = torch.cat([prob_seq, torch.ones(1, diff).fill_(1.0).type(torch.long).cuda()], dim=1) # pylint: disable=E1101
 
     return seq, prob_seq # TODO potentially add option to return topk seqs
+
+
+class DecoderFactory:
+    _decoders = {
+        'greedy': greedy_decode,
+        'beam': beam_search_decode,
+        }
+    def __init__(
+            self,
+            decoder_type: str,
+            max_len: int,
+            start_symbol: int,
+            end_symbol: int,
+            beam_size: int = None,
+            pad_sequences: bool = False,
+            pad_idx: int = None,
+            ):
+        assert decoder_type in self._decoders, f'{decoder_type} must be one of {self._decoders.keys()}'
+
+        self.kwargs = {
+            'max_len': max_len,
+            'start_symbol': start_symbol,
+            'end_symbol': end_symbol,
+            'pad_sequences': pad_sequences,
+            'pad_idx': pad_idx,
+            }
+
+        if decoder_type == 'beam':
+            self.kwargs['beam_size'] = beam_size
+
+        print(decoder_type, self.kwargs)
+
+        self.decoder = partial(self._decoders[decoder_type], **self.kwargs)
+
+    def __call__(self, model: nn.Module, image: Tensor) -> (Tensor, Tensor):
+        return self.decoder(model=model, image=image)

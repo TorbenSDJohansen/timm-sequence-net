@@ -347,6 +347,7 @@ def construct_parser(): # pylint: disable=R0915
                         help='Classifier choice, see timmsn.models.list_classifiers()')
     parser.add_argument('--ctc', action='store_true', default=False, help='Use CTC loss, method to predict, etc.')
     parser.add_argument('--seq2seq', action='store_true', default=False, help='Use Seq2Seq loss, method to predict, etc.')
+    parser.add_argument('--decoder', type=str, default=None, help='Type of decoder (e.g., greedy, beam-X (X is int and controls beam size) to use for evalution, prediction for autoregressive models.')
 
     # TODO filetypes (perhaps see BYU projects, might be something there to grab)
 

@@ -36,6 +36,7 @@ from timmsn.utils import (
     multiple_coverage_acc_plot,
     multiple_certainty_acc_plot,
     MontageMaker,
+    DecoderFactory,
     )
 from timmsn.models import create_model_v2
 from timmsn.data import create_loader
@@ -191,12 +192,21 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     model.eval()
 
     if args.seq2seq:
-        predict_fn = PredictSequenceAR(
+        decoder_type = args.decoder.split('-')[0] if args.decoder else 'beam'
+        beam_size = int(args.decoder.split('-')[1]) if '-' in args.decoder else 3
+        # Note that when `decoder_type` is, e.g., greedy, `beam_size` is
+        # properly discarded/not used in `DecoderFactory`
+
+        decoder = DecoderFactory(
+            decoder_type=decoder_type,
             max_len=len(args.num_classes),
             start_symbol=BOS_IDX,
             end_symbol=EOS_IDX,
+            beam_size=beam_size,
+            pad_sequences=True,
             pad_idx=PAD_IDX,
             )
+        predict_fn = PredictSequenceAR(decoder=decoder)
     elif args.ctc:
         predict_fn = PredictSequenceCTC( # TODO change CTC formatter to use the global IDXs etc., right now messy
             blank=model.blank,

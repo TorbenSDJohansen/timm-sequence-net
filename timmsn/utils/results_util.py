@@ -1,17 +1,16 @@
 # -*- coding: utf-8 -*-
 """
-Created on Thu Sep 24 12:18:56 2020
-
 @author: sa-tsdj
 """
 
+
 import math
+
+from typing import Callable
 
 import torch
 
 import numpy as np
-
-from .decoders import greedy_decode
 
 has_imutils = False # pylint: disable=C0103
 try:
@@ -386,31 +385,16 @@ def predict_sequence_v2( # pylint: disable=R0913, R0914
 
 
 class PredictSequenceAR: # pylint: disable=R0903
-    """ Setup for auto-regressive sequence prediction using greedy decoding.
+    """ Setup for auto-regressive sequence prediction using specified decoder.
 
     Parameters
     ----------
-    max_len : int
-        Maximum length of sequences; all are padded to this length if shorter.
-    start_symbol : int
-        Beginning of sequence symbol to use as start.
-    end_symbol : int
-        End of sequence symbol to stop decoding.
-    pad_idx : int
-        Value to use for padding.
+    decoder : Callable
+        Specified decoder scheme (e.g., greedy, beam), passes as callable.
 
     """
-    def __init__(
-            self,
-            max_len: int,
-            start_symbol: int,
-            end_symbol: int,
-            pad_idx: int,
-            ):
-        self.max_len = max_len
-        self.start_symbol = start_symbol
-        self.end_symbol = end_symbol
-        self.pad_idx = pad_idx
+    def __init__(self, decoder: Callable):
+        self.decoder = decoder
 
     @torch.no_grad()
     def __call__( # pylint: disable=R0913, R0914
@@ -490,14 +474,9 @@ class PredictSequenceAR: # pylint: disable=R0903
 
             with amp_autocast():
                 for i in range(image.shape[0]):
-                    pred, prob = greedy_decode(
+                    pred, prob = self.decoder(
                         model=model,
                         image=image[i:(i + 1)],
-                        max_len=self.max_len,
-                        start_symbol=self.start_symbol,
-                        end_symbol=self.end_symbol,
-                        pad_sequences=True,
-                        pad_idx=self.pad_idx,
                         )
                     pred = pred.cpu().numpy()
                     prob = prob.cpu().numpy()
