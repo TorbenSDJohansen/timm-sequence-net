@@ -258,8 +258,6 @@ class DecoderFactory:
         if decoder_type == 'beam':
             self.kwargs['beam_size'] = beam_size
 
-        print(decoder_type, self.kwargs)
-
         self.decoder = partial(self._decoders[decoder_type], **self.kwargs)
 
     def __call__(self, model: nn.Module, image: Tensor) -> (Tensor, Tensor):
