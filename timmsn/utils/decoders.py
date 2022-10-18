@@ -193,10 +193,6 @@ def beam_search_decode(
         # True/False mask for new completed sequences
         mask_new_completions = (seq[:, -1] == end_symbol)
 
-        # Add new completed sequences (and scores)
-        # completed_seqs.extend([x for x in seq[mask_new_completions]])
-        # completed_seqs_prob.extend([x for x in prob_seq[mask_new_completions]])
-        # completes_seqs_scores.extend([x for x in seq_scores[mask_new_completions]])
         completed_seqs.extend(list(seq[mask_new_completions]))
         completed_seqs_prob.extend(list(prob_seq[mask_new_completions]))
         completes_seqs_scores.extend(list(seq_scores[mask_new_completions]))
@@ -231,6 +227,30 @@ def beam_search_decode(
 
 
 class DecoderFactory:
+    ''' Constructs a decoder needing only a model and an image for a forward
+    pass, by previously using `partial` on a decoder function and passing in
+    all other arguments that way; as they all stay constant between passes.
+    Note model most likely also does, but handled this way for consistency
+    decoding and other predict functions.
+
+    Parameters
+    ----------
+    decoder_type : str
+        Decoder type, such as greedy or beam.
+    max_len : int
+        Maximum length of sequence, i.e., predict at most max_len tokens,
+        where this includes BoS token.
+    start_symbol : int
+        Token used fo BoS.
+    end_symbol : int
+        Token used for EoS.
+    beam_size : int
+        Size of beam search, i.e. how many sequences to keep/consider.
+    pad_sequences : bool
+        Whether to pad all sequences to length `max_len.
+    pad_idx : int
+        Value to use for padding when `pad_sequences` is True.
+    '''
     _decoders = {
         'greedy': greedy_decode,
         'beam': beam_search_decode,
