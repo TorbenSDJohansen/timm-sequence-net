@@ -16,6 +16,7 @@ from .registry import register_classifier
 
 _all__ = [
     'multi_head',
+    'multi_head_v2',
     ]
 
 class SeqNetMultiHead(nn.Module):
@@ -50,6 +51,41 @@ class SeqNetMultiHead(nn.Module):
         return x
 
 
+class SeqNetMultiHeadV2(SeqNetMultiHead):
+    ''' Exploits `pre_logits` feature of `forward_head` from feature extractor,
+    thus creating a more general approach also capable of handling ViTs, while
+    also more closely resemblimg source model in terms of dropout and pooling.
+
+    Note that this means that the arguments `global_pool` and `drop_rate` are
+    no longer used, but they still need to be passed along to the base class,
+    which motivats the construction this `__init__`.
+
+    '''
+    def __init__(
+            self,
+            feature_extractor: nn.Module,
+            num_classes: Union[List[int], Tuple[int]],
+            ):
+        super().__init__(
+            feature_extractor=feature_extractor,
+            num_classes=num_classes,
+            global_pool='',
+            drop_rate=None,
+            )
+
+        del self.drop_rate, self.dropout, self.global_pool
+
+    def feature_extractor_forward_head(self, x): # pylint: disable=C0103, C0116
+        return self.feature_extractor.forward_head(x, pre_logits=True)
+
+    def forward(self, x):
+        x = self.forward_features(x)
+        x = self.feature_extractor_forward_head(x)
+        x = self.classifier(x)
+
+        return x
+
+
 @register_classifier
 def multi_head(
         feature_extractor: nn.Module,
@@ -62,4 +98,16 @@ def multi_head(
         num_classes=num_classes,
         global_pool=kwargs['global_pool'],
         drop_rate=drop_rate,
+        )
+
+
+@register_classifier
+def multi_head_v2(
+        feature_extractor: nn.Module,
+        num_classes: List[int],
+        **kwargs,
+        ):
+    return SeqNetMultiHeadV2(
+        feature_extractor=feature_extractor,
+        num_classes=num_classes,
         )
