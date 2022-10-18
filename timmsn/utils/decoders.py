@@ -250,6 +250,7 @@ class DecoderFactory:
         Whether to pad all sequences to length `max_len.
     pad_idx : int
         Value to use for padding when `pad_sequences` is True.
+
     '''
     _decoders = {
         'greedy': greedy_decode,
