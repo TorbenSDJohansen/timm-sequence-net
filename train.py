@@ -379,9 +379,9 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     elif args.seq2seq and args.smoothing:
         train_loss_fn = LabelSmoothingSeq2SeqCrossEntropy(
             pad_idx=PAD_IDX, smoothing=args.smoothing,
-            )
+            ) # TODO need .cuda() call?
     elif args.seq2seq and not args.smoothing:
-        train_loss_fn = Seq2SeqCrossEntropy(pad_idx=PAD_IDX)
+        train_loss_fn = Seq2SeqCrossEntropy(pad_idx=PAD_IDX) # TODO need .cuda() call?
     elif args.smoothing:
         train_loss_fn = LabelSmoothingSequenceCrossEntropy(args.smoothing, True).cuda()
     else:
