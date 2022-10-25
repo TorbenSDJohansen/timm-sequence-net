@@ -60,7 +60,7 @@ def get_stats(directory):
     preds = pd.concat(preds)
     preds['c'] = preds['pred'] == preds['label']
 
-    stats = preds.groupby('model')['c'].apply(_get_stats).reset_index()
+    stats = preds.groupby('Model')['c'].apply(_get_stats).reset_index()
     stats = stats.drop(columns='level_1')
     stats = stats.sort_values('Accuracy')
 
