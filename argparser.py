@@ -152,8 +152,8 @@ def construct_parser(): # pylint: disable=R0915
                         help='Gradient clipping mode. One of ("norm", "value", "agc")')
 
     # Learning rate schedule parameters
-    parser.add_argument('--sched', default='step', type=str, metavar='SCHEDULER',
-                        help='LR scheduler (default: "step"')
+    parser.add_argument('--sched', default='cosine', type=str, metavar='SCHEDULER',
+                        help='LR scheduler (default: "cosine"')
     parser.add_argument('--lr', type=float, default=0.01, metavar='LR',
                         help='learning rate (default: 0.01)')
     parser.add_argument('--lr-noise', type=float, nargs='+', default=None, metavar='pct, pct',
@@ -194,7 +194,7 @@ def construct_parser(): # pylint: disable=R0915
                         help='Random resize scale (default: 0.08 1.0)')
     parser.add_argument('--ratio', type=float, nargs='+', default=[3./4., 4./3.], metavar='RATIO',
                         help='Random resize aspect ratio (default: 0.75 1.33)')
-    parser.add_argument('--hflip', type=float, default=0.5,
+    parser.add_argument('--hflip', type=float, default=0.0,
                         help='Horizontal flip training aug probability')
     parser.add_argument('--vflip', type=float, default=0.,
                         help='Vertical flip training aug probability')

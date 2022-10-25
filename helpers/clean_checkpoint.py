@@ -9,7 +9,7 @@ import argparse
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description='Training')
+    parser = argparse.ArgumentParser()
 
     parser.add_argument('--folders', type=str, nargs='+')
     parser.add_argument('--keep', type=str, choices=['last', 'last-and-best', 'none'], default='last')
