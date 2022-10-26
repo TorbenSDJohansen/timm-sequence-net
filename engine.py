@@ -76,7 +76,12 @@ def train_one_epoch( # pylint: disable=R0913, R0914, R0912, R0915, C0116
             if args.seq2seq:
                 # TODO perhaps add kwargs and pass on that is empty if not seq2seq
                 # Note how the first token of each sequence (BoS) is not incldued.
-                target_input = target[:, :-1]
+
+                target_input = target[:, :-1] # FIXME when using mixup we need
+                # to keep the unmixed targets to use seq2seq modelling, which
+                # is not possible at current when using prefetching, and also
+                # requires saving the unmixed ones even when not using
+                # prefetching
                 target_mask, target_padding_mask = create_mask(target_input, PAD_IDX, 'cuda')
                 output = model(input, target_input, target_mask, target_padding_mask)
             else:

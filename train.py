@@ -353,15 +353,19 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         pin_memory=args.pin_mem,
     )
 
-    if mixup_active and (args.ctc or args.seq2seq):
-        raise ValueError('Mixup not implemented for ctc and seq2seq models')
+    if mixup_active and args.ctc:
+        raise ValueError('Mixup not implemented for ctc models')
     if args.ctc and args.seq2seq:
         raise ValueError('Not possible to enable CTC and seq2seq at once')
     if args.ctc and args.smoothing:
         _logger.warning('WARNING: CTC and smoothing enabled, but smoothing not used with CTC')
 
     # setup loss function
-    if mixup_active:
+    if mixup_active and args.seq2seq:
+        raise NotImplementedError
+        # Recall challenges related to need to keep unmixed targets, and in
+        # particular how this is difficult with pre-fetching
+    elif mixup_active:
         train_loss_fn = SoftTargetSequenceCrossEntropy().cuda()
     elif args.ctc:
         # FIXME does not work with --amp
@@ -379,9 +383,9 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     elif args.seq2seq and args.smoothing:
         train_loss_fn = LabelSmoothingSeq2SeqCrossEntropy(
             pad_idx=PAD_IDX, smoothing=args.smoothing,
-            ) # TODO need .cuda() call?
+            ).cuda()
     elif args.seq2seq and not args.smoothing:
-        train_loss_fn = Seq2SeqCrossEntropy(pad_idx=PAD_IDX) # TODO need .cuda() call?
+        train_loss_fn = Seq2SeqCrossEntropy(pad_idx=PAD_IDX).cuda()
     elif args.smoothing:
         train_loss_fn = LabelSmoothingSequenceCrossEntropy(args.smoothing, True).cuda()
     else:
@@ -439,7 +443,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         if args.rank == 0:
             initial_log(
                 args, output_dir, loader_train, loader_eval, clean_pred,
-                log_wandb=args.log_wandb and has_wandb,
+                log_wandb=args.log_wandb and has_wandb, mixup_fn=mixup_fn,
                 )
 
     try:
