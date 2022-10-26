@@ -6,7 +6,10 @@
 
 import os
 import csv
+import argparse
+import pathlib
 
+from typing import Union, Iterable, Callable
 from collections import OrderedDict
 
 import torchvision
@@ -28,11 +31,23 @@ except ImportError:
     pass
 
 
-def initial_log(args, output_dir, loader_train, loader_eval, clean_pred, log_wandb=False):
+def initial_log(
+        args: argparse.Namespace,
+        output_dir: Union[str, pathlib.Path],
+        loader_train: Iterable,
+        loader_eval: Iterable,
+        clean_pred: Callable,
+        log_wandb: bool = False,
+        mixup_fn: Callable = None,
+        ):
     ''' Perform small initial log of batch of train images, batch of eval
     images, and montage of train images with labels.
     '''
-    images_train_batch, _ = next(iter(loader_train))
+    images_train_batch, _target = next(iter(loader_train))
+
+    if not args.prefetcher and mixup_fn is not None:
+        images_train_batch, _ = mixup_fn(images_train_batch, _target)
+
     torchvision.utils.save_image(
         images_train_batch,
         os.path.join(output_dir, 'train-batch.jpg'),

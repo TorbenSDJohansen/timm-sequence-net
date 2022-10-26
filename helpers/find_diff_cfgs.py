@@ -71,7 +71,7 @@ def main():
         new_mask = (args[colnames[0]] != args[col]) & ~(args[colnames[0]].isnull() & args[col].isnull())
         args['diff'] = args['diff'] | new_mask
 
-    diff = args[args['diff']].drop(columns='diff')
+    diff = args[args['diff']].drop(columns='diff').sort_index()
     print(diff)
 
     if fn_comparison is not None:
