@@ -11,6 +11,7 @@ from .date_ctc import CTCDateFormatter
 from .date_seq2seq import Seq2SeqDateFormatter
 from .name import NameFormatter
 from .numberseq import NumSeqFormatter
+from .letterseq import LetterSeqFormatter
 
 from .factory import create_formatter
 from .registry import (

@@ -8,7 +8,7 @@ import numpy as np
 
 from timmsn.data.formatters.registry import register_formatter
 
-from .constants import  PAD_IDX, BOS_IDX, EOS_IDX, SEP_IDX
+from .constants import PAD_IDX, BOS_IDX, EOS_IDX, SEP_IDX
 
 
 ALLOWED_SEPS = {' ', '-', ':', '/', '.'}
@@ -177,7 +177,7 @@ def transform_label_dd_m_yyyy(raw_input: str) -> np.ndarray: # pylint: disable=C
     if ':'.join((day.lstrip('0'), month.lstrip('0'), year)) != cleaned:
         raise Exception(raw_input, date, label, cleaned)
 
-    return label.astype('float') # [4, 10, 14, 11, 11, 11, 11]
+    return label.astype('float')
 
 
 def clean_pred_dd_m_yyyy(raw_pred: np.ndarray, assert_consistency: bool = True) -> str: # pylint: disable=C0116
@@ -205,7 +205,7 @@ def clean_pred_dd_m_yyyy(raw_pred: np.ndarray, assert_consistency: bool = True) 
         assert max_bos < sep1
         # what to do otherwise? Also, currently discard all after min_eos
 
-        day = _clean_day(mod_pred[1:sep1])
+        day = _clean_day(mod_pred[max_bos:sep1])
         month = _clean_month(mod_pred[(sep1 + 1):sep2])
         year = _clean_year(mod_pred[(sep2 + 1):min_eos])
     else:

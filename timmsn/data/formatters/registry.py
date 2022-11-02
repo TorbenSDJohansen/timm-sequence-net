@@ -22,6 +22,9 @@ def register_formatter(func: types.FunctionType):
     # add formatter to __all__ in module
     formatter_name = func.__name__
 
+    # check formatter is not re-defined (if multiple with same name)
+    assert formatter_name not in _FORMATTER_ENTRYPOINTS, formatter_name
+
     # add entries to registry dict
     _FORMATTER_ENTRYPOINTS[formatter_name] = func
 
