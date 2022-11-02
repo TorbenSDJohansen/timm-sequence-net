@@ -159,6 +159,27 @@ def _grab_subseq(seq: str, start: int, end: Union[int, None]) -> str:
 
 
 class LetterSeqFormatter(): # pylint: disable=C0115, R0903
+    """
+    Formatter for any continous subsequence of a sequence of words of letters,
+    specifically lowercase a-å. For example, this can be used to grab the last
+    name from a full name, used to grab the first N words in a list of words,
+    or used to grab all words in a sequence of words.
+
+    Parameters
+    ----------
+    max_seq_len : int
+        Maximum length of sub-sequence; all shorter sequences are padded to
+        this length + 2, as a BOS and an EOS sumbol are inserted.
+    start : int
+        Which word to start from (counting from 0).
+    end : Union[int, None]
+        Which word to end at; use None to continue to (and with) the last word.
+
+    Returns
+    -------
+    None.
+
+    """
     def __init__(self, max_seq_len: int, start: int, end: Union[int, None]):
         self._max_seq_len = max_seq_len
         self.grab_subseq = partial(_grab_subseq, start=start, end=end)
