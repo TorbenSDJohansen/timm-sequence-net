@@ -175,10 +175,6 @@ class LetterSeqFormatter(): # pylint: disable=C0115, R0903
     end : Union[int, None]
         Which word to end at; use None to continue to (and with) the last word.
 
-    Returns
-    -------
-    None.
-
     """
     def __init__(self, max_seq_len: int, start: int, end: Union[int, None]):
         self._max_seq_len = max_seq_len
