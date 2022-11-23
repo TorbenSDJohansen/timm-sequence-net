@@ -16,6 +16,7 @@ import torch
 import torch.nn.parallel
 
 from timm.models import (
+    safe_model_name,
     apply_test_time_pool,
     load_checkpoint,
     )
@@ -150,8 +151,11 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     if args.checkpoint: #
         load_checkpoint(model, args.checkpoint, args.use_ema)
 
-    param_count = sum([m.numel() for m in model.parameters()])
-    _logger.info('Model %s created, param count: %d' % (args.model, param_count)) # pylint: disable=W1201
+    _logger.info('Model {} created with classifier {}, param count: {}'.format( # pylint: disable=W1202
+        safe_model_name(args.model),
+        args.classifier,
+        sum([m.numel() for m in model.parameters()])),
+        )
 
     data_config = resolve_data_config(vars(args), model=model, use_test_size=True, verbose=True)
     test_time_pool = False
