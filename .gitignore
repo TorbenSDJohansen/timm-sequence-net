@@ -116,5 +116,5 @@ dmypy.json
 # pylint
 .pylint.d
 
-EMNIST/
-ctcloss.py
+# wandb
+wandb/
