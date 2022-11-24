@@ -79,7 +79,7 @@ def main(): # pylint: disable=R0914, R0912, R0915
     parser_predict = clean_pred = unpacked_folders = None
     if args.predict_folders is not None:
         parser_predict, clean_pred, unpacked_folders, num_classes = setup_sqnet_parser_predict_folders(
-            formatter_name=args.formatter_name,
+            formatter_name=args.formatter,
             predict_folders=args.predict_folders,
             predict_on_subfolders=args.predict_on_subfolders,
             num_classes=args.num_classes,
@@ -92,7 +92,7 @@ def main(): # pylint: disable=R0914, R0912, R0915
             dataset=args.dataset,
             data_dir=args.data_dir,
             evalset=args.evalset,
-            formatter_name=args.formatter_name,
+            formatter_name=args.formatter,
             num_classes=args.num_classes,
             split=args.data_split,
             verbose=args.local_rank,
@@ -105,7 +105,7 @@ def main(): # pylint: disable=R0914, R0912, R0915
             data_dir=args.data_dir,
             dataset_structure=args.dataset_structure,
             evalset=args.evalset,
-            formatter_name=args.formatter_name,
+            formatter_name=args.formatter,
             num_classes=args.num_classes,
             split=args.data_split,
             verbose=args.local_rank,
