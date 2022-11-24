@@ -15,7 +15,7 @@ import torch
 import numpy as np
 import pandas as pd
 
-from timm.models import apply_test_time_pool
+from timm.models import apply_test_time_pool, safe_model_name
 from timm.data import resolve_data_config, create_dataset
 from timm.utils import setup_default_logging
 
@@ -23,14 +23,18 @@ from timm.utils import setup_default_logging
 from timmsn.utils import (
     predict_sequence_v2,
     MontageMaker,
+    PredictSequenceAR,
+    PredictSequenceCTC,
+    DecoderFactory,
     )
-from timmsn.models import create_model
+from timmsn.models import create_model_v2
 from timmsn.data import create_loader
 from timmsn.data.parsers import (
     setup_sqnet_parser,
     setup_bdatasets_parser,
     setup_sqnet_parser_predict_folders,
     )
+from timmsn.data.formatters.constants import PAD_IDX, BOS_IDX, EOS_IDX
 
 # other imports
 from argparser import parse_args
@@ -63,7 +67,7 @@ def main(): # pylint: disable=R0914, R0912, R0915
     assert not os.path.isdir(output_dir), f'cannot write to already existing dir {output_dir}'
 
     if args.checkpoint == '':
-        print('WARNING: Predicting without any checkpoint to load model from.')
+        _logger.warning('Predicting without any checkpoint to load model from.')
     else:
         # If checkpoint, no sense in first loading pretrained weights and then
         # overwriting with resume checkpoint.
@@ -130,18 +134,23 @@ def main(): # pylint: disable=R0914, R0912, R0915
             _logger.info('AMP not enabled. Evaluating in float32.')
 
     # create model
-    model = create_model(
-        args.model,
+    model = create_model_v2(
+        feature_extractor_name=args.model,
         sqnet_version=args.sqnet_version,
+        pretrained=args.pretrained,
         num_classes=args.num_classes,
         in_chans=3,
         global_pool=args.gp,
-        pretrained=args.pretrained,
-        checkpoint_path=args.checkpoint,
+        scriptable=args.torchscript,
+        image_size=args.input_size,
+        classifier_name=args.classifier,
         )
 
-    _logger.info('Model %s created, param count: %d' % # pylint: disable=W1201
-                 (args.model, sum([m.numel() for m in model.parameters()])))
+    _logger.info('Model {} created with classifier {}, param count: {}'.format( # pylint: disable=W1202
+        safe_model_name(args.model),
+        args.classifier,
+        sum([m.numel() for m in model.parameters()])),
+        )
 
     config = resolve_data_config(vars(args), model=model)
     model, test_time_pool = (model, False) if args.no_test_pool else apply_test_time_pool(model, config)
@@ -171,8 +180,33 @@ def main(): # pylint: disable=R0914, R0912, R0915
         crop_pct=1.0 if test_time_pool else config['crop_pct'])
 
     model.eval()
+    
+    if args.seq2seq:
+        decoder_type = args.decoder.split('-')[0] if args.decoder else 'beam'
+        beam_size = int(args.decoder.split('-')[1]) if '-' in args.decoder else 3
+        # Note that when `decoder_type` is, e.g., greedy, `beam_size` is
+        # properly discarded/not used in `DecoderFactory`
 
-    preds, seq_prob, files, _, digit_probs = predict_sequence_v2(
+        decoder = DecoderFactory(
+            decoder_type=decoder_type,
+            max_len=len(args.num_classes),
+            start_symbol=BOS_IDX,
+            end_symbol=EOS_IDX,
+            beam_size=beam_size,
+            pad_sequences=True,
+            pad_idx=PAD_IDX,
+            )
+        predict_fn = PredictSequenceAR(decoder=decoder)
+    elif args.ctc:
+        predict_fn = PredictSequenceCTC( # TODO change CTC formatter to use the global IDXs etc., right now messy
+            blank=model.blank,
+            max_len=model.width,
+            pad_idx=max(args.num_classes) - 1,
+            )
+    else:
+        predict_fn = predict_sequence_v2
+
+    preds, seq_prob, files, _, digit_probs = predict_fn(
         model=model,
         loader=loader,
         amp_autocast=amp_autocast,
