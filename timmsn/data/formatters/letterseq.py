@@ -76,19 +76,19 @@ def _clean_word(word: np.ndarray) -> str:
 
 
 def _format_seq(
-        seq: str,
+        raw_seq: str,
         max_seq_len: int,
         ) -> np.ndarray:
-    assert len(seq) <= max_seq_len, (seq, max_seq_len)
+    assert len(raw_seq) <= max_seq_len, (raw_seq, max_seq_len)
 
-    seq = seq.split(SEP_VALUE)
+    seq = raw_seq.split(SEP_VALUE)
     words = [BOS_IDX]
 
     for word in seq:
         words.extend(_format_word(word.lower()))
         words.append(SEP_IDX)
 
-    # Right now there is a SEP_IDX after last word, replace with EOS_IDX
+    # Right now there is an SEP_IDX after last word, replace with EOS_IDX
     words[-1] = EOS_IDX
 
     # Now pad to uniform length (+ 2 due to BOS and EOS)
@@ -99,7 +99,7 @@ def _format_seq(
 
     clean = _clean_seq(label, max_seq_len, False)
 
-    if SEP_VALUE.join(seq) != clean:
+    if SEP_VALUE.join(seq) != clean and not raw_seq == INVALID_PRED_VALUE:
         raise Exception(seq, label, clean)
 
     return label.astype('float') # length `max_seq_len + 2`
@@ -144,7 +144,7 @@ def _clean_seq(
         transformed_clean = _format_seq(clean, max_seq_len)
         transformed_clean = transformed_clean[:np.argmax(transformed_clean == EOS_IDX)]
 
-        if not all(mod_pred.astype('float') == transformed_clean):
+        if clean != INVALID_PRED_VALUE and all(mod_pred.astype('float') == transformed_clean):
             raise Exception(raw_pred, mod_pred, clean, transformed_clean)
 
     return clean
