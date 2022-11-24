@@ -125,7 +125,7 @@ def main(): # pylint: disable=R0914, R0912, R0915
     if args.amp and has_amp:
         amp_autocast = torch.cuda.amp.autocast
         if args.local_rank == 0:
-            _logger.info('Using native Torch AMP. Evaluating in mixed precision.')
+            _logger.info('Using native Torch AMP. Predicting in mixed precision.')
     elif args.amp:
         if args.local_rank == 0:
             _logger.warning("AMP is not available, using float32. Upgrade to PyTorch>=1.6")
