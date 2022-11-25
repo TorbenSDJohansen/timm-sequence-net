@@ -144,7 +144,7 @@ def _clean_seq(
         transformed_clean = _format_seq(clean, max_seq_len)
         transformed_clean = transformed_clean[:np.argmax(transformed_clean == EOS_IDX)]
 
-        if clean != INVALID_PRED_VALUE and all(mod_pred.astype('float') == transformed_clean):
+        if clean != INVALID_PRED_VALUE and not all(mod_pred.astype('float') == transformed_clean):
             raise Exception(raw_pred, mod_pred, clean, transformed_clean)
 
     return clean

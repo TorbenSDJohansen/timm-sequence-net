@@ -145,7 +145,7 @@ def beam_search_decode(
     # only sequences not yet finished
     completed_seqs = []
     completed_seqs_prob = []
-    completes_seqs_scores = []
+    completed_seqs_scores = []
 
     for i in range(max_len - 1):
         target_mask = generate_square_subsequent_mask(seq.shape[1], 'cuda').type(torch.bool) # pylint: disable=E1101
@@ -195,7 +195,7 @@ def beam_search_decode(
 
         completed_seqs.extend(list(seq[mask_new_completions]))
         completed_seqs_prob.extend(list(prob_seq[mask_new_completions]))
-        completes_seqs_scores.extend(list(seq_scores[mask_new_completions]))
+        completed_seqs_scores.extend(list(seq_scores[mask_new_completions]))
 
         # Reduce `beam_size` and end iteration if no remaining beams.
         beam_size -= mask_new_completions.sum().item()
@@ -209,11 +209,11 @@ def beam_search_decode(
         prob_seq = prob_seq[~mask_new_completions]
         seq_scores = seq_scores[~mask_new_completions]
 
-    # TODO how to select which of the completes sequences is best? Each new add
+    # TODO how to select which of the completed sequences is best? Each new add
     # can only descrease the value, and thus longer sequences are punished more
     # than shorter ones. Somehow incorporate length of sequence in compaison?
     # Currently not included
-    best_seq = completes_seqs_scores.index(max(completes_seqs_scores))
+    best_seq = completed_seqs_scores.index(max(completed_seqs_scores))
     seq = completed_seqs[best_seq].unsqueeze(0)
     prob_seq = completed_seqs_prob[best_seq].unsqueeze(0)
 
