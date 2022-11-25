@@ -15,7 +15,7 @@ import torch
 import numpy as np
 import pandas as pd
 
-from timm.models import apply_test_time_pool, safe_model_name
+from timm.models import apply_test_time_pool, safe_model_name, load_checkpoint
 from timm.data import resolve_data_config, create_dataset
 from timm.utils import setup_default_logging
 
@@ -88,7 +88,7 @@ def main(): # pylint: disable=R0914, R0912, R0915
             )
     elif isinstance(args.dataset, str) and args.dataset.startswith('bdatasets.'):
         parser_predict, _, clean_pred, num_classes = setup_bdatasets_parser(
-            purpose='test',
+            purpose='predict',
             dataset=args.dataset,
             data_dir=args.data_dir,
             evalset=args.evalset,
@@ -100,7 +100,7 @@ def main(): # pylint: disable=R0914, R0912, R0915
             )
     elif args.formatter is not None:
         parser_predict, _, clean_pred, num_classes = setup_sqnet_parser(
-            purpose='test',
+            purpose='predict',
             dataset=args.dataset,
             data_dir=args.data_dir,
             dataset_structure=args.dataset_structure,
@@ -131,7 +131,7 @@ def main(): # pylint: disable=R0914, R0912, R0915
             _logger.warning("AMP is not available, using float32. Upgrade to PyTorch>=1.6")
     else:
         if args.local_rank == 0:
-            _logger.info('AMP not enabled. Evaluating in float32.')
+            _logger.info('AMP not enabled. Predicting in float32.')
 
     # create model
     model = create_model_v2(
@@ -146,14 +146,19 @@ def main(): # pylint: disable=R0914, R0912, R0915
         classifier_name=args.classifier,
         )
 
+    if args.checkpoint:
+        load_checkpoint(model, args.checkpoint, args.use_ema)
+
     _logger.info('Model {} created with classifier {}, param count: {}'.format( # pylint: disable=W1202
         safe_model_name(args.model),
         args.classifier,
         sum([m.numel() for m in model.parameters()])),
         )
 
-    config = resolve_data_config(vars(args), model=model)
-    model, test_time_pool = (model, False) if args.no_test_pool else apply_test_time_pool(model, config)
+    data_config = resolve_data_config(vars(args), model=model, use_test_size=True, verbose=True)
+    test_time_pool = False
+    if not args.no_test_pool:
+        model, test_time_pool = apply_test_time_pool(model, data_config, use_test_size=True)
 
     model = model.cuda()
 
@@ -167,23 +172,26 @@ def main(): # pylint: disable=R0914, R0912, R0915
         root=args.data_dir, name=parser_predict or args.dataset, split=args.val_split,
         load_bytes=args.tf_preprocessing, class_map=args.class_map)
 
+    crop_pct = 1.0 if test_time_pool else data_config['crop_pct']
     loader = create_loader(
         dataset,
-        input_size=config['input_size'],
+        input_size=data_config['input_size'],
         batch_size=args.batch_size,
         resize_method=args.resize_method,
         use_prefetcher=args.prefetcher,
-        interpolation=config['interpolation'],
-        mean=config['mean'],
-        std=config['std'],
+        interpolation=data_config['interpolation'],
+        mean=data_config['mean'],
+        std=data_config['std'],
         num_workers=args.workers,
-        crop_pct=1.0 if test_time_pool else config['crop_pct'])
+        crop_pct=crop_pct,
+        pin_memory=args.pin_mem,
+        tf_preprocessing=args.tf_preprocessing)
 
     model.eval()
-    
+
     if args.seq2seq:
         decoder_type = args.decoder.split('-')[0] if args.decoder else 'beam'
-        beam_size = int(args.decoder.split('-')[1]) if '-' in args.decoder else 3
+        beam_size = int(args.decoder.split('-')[1]) if '-' in args.decoder else 3 # FIXME breaks if args.decoder is None
         # Note that when `decoder_type` is, e.g., greedy, `beam_size` is
         # properly discarded/not used in `DecoderFactory`
 
