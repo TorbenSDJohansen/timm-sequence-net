@@ -273,7 +273,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         lr_scheduler.step(start_epoch)
 
     if args.local_rank == 0:
-        _logger.info('Scheduled epochs: {} (0-{})'.format(num_epochs, num_epochs- 1)) # pylint: disable=W1202
+        _logger.info('Scheduled epochs: {} ({}-{})'.format(num_epochs - start_epoch, start_epoch, num_epochs - 1)) # pylint: disable=W1202
 
     # create the train and eval datasets
     dataset_train = create_dataset(

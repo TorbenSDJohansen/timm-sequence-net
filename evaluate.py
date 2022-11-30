@@ -148,7 +148,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
         assert hasattr(model, 'num_classes'), 'Model must have `num_classes` attr if not set on cmd line/config.'
         args.num_classes = model.num_classes
 
-    if args.checkpoint: #
+    if args.checkpoint:
         load_checkpoint(model, args.checkpoint, args.use_ema)
 
     _logger.info('Model {} created with classifier {}, param count: {}'.format( # pylint: disable=W1202
@@ -197,7 +197,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
 
     if args.seq2seq:
         decoder_type = args.decoder.split('-')[0] if args.decoder else 'beam'
-        beam_size = int(args.decoder.split('-')[1]) if '-' in args.decoder else 3
+        beam_size = int(args.decoder.split('-')[1]) if '-' in args.decoder else 3 # FIXME breaks if args.decoder is None
         # Note that when `decoder_type` is, e.g., greedy, `beam_size` is
         # properly discarded/not used in `DecoderFactory`
 

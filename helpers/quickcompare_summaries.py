@@ -111,7 +111,7 @@ def plot(
     _plot(metrics, runs, data, skip_first, up_to)
 
     appended = pd.concat(data.values())
-    acc_metric = 'eval_top1' if 'top1' in metrics else 'eval_SeqAcc'
+    acc_metric = 'eval_top1' if 'top1' in metrics else 'eval_SeqAcc' # FIXME breaks when metrics is not None but also not contains eval_SeqAcc
 
     print(appended.groupby('run')[acc_metric].max().sort_values())
     
