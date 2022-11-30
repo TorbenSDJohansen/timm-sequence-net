@@ -4,6 +4,8 @@
 """
 
 
+from typing import Union, List
+
 from torch import nn, Tensor
 
 from .token_embedding import TokenEmbedding
@@ -34,6 +36,40 @@ class SequenceEstimator(nn.Module):
         x = tuple(x)
 
         return x
+
+
+class SequenceEstimatorDense(nn.Module):
+    ''' See `SequenceEstimator`, but assumes that each elements in sequence has
+    same size of vocabulary, allowing for dense implementation.
+    '''
+    def __init__(
+            self,
+            input_size: int,
+            output_sizes: Union[int, List[int]],
+            seq_len: int = None,
+            ):
+        super().__init__()
+
+        if isinstance(output_sizes, int):
+            assert isinstance(seq_len, int) and seq_len > 0
+
+            self.vocab_size = output_sizes
+            self.seq_len = seq_len
+        else:
+            assert len(set(output_sizes)) == 1
+
+            self.vocab_size = output_sizes[0]
+            self.seq_len = len(output_sizes)
+
+        assert isinstance(self.vocab_size, int) and self.vocab_size > 0
+
+        self.head = nn.Linear(input_size, self.vocab_size * self.seq_len)
+
+    def forward(self, out):
+        out = self.head(out)
+        out = out.reshape(-1, self.vocab_size, self.seq_len) # TODO vocab as 2nd or third dimension? NOTE: will break ImageSeq2SeqAndMultiHead if change
+
+        return out
 
 
 class RecurrentCTCEstimator(nn.Module):
