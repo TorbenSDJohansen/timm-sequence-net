@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-Created on Fri Sep 17 14:14:59 2021
-
 @author: sa-tsdj
 """
 
 
 import os
+import argparse
+
+from typing import List, Optional, Union
 
 import numpy as np
 import pandas as pd
@@ -14,7 +15,29 @@ import pandas as pd
 from matplotlib import pyplot as plt
 
 
-def _plot(metrics, runs, data, skip_first, up_to):
+def parse_args():
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument('dir', type=str, help='Directory with output folders.')
+    parser.add_argument('--metrics', type=str, nargs='+', default=None, help='List of metrics to plot. First is used to produce tables.')
+    parser.add_argument('--skip-first', type=int, default=10, help='Skip first X observations.')
+    parser.add_argument('--up-to', type=int, default=None, help='Drop observations after X. If None, keep up to last observation.')
+    parser.add_argument('--smoothing', type=Union[int, float], default=0.6, help='Smoothing. If float, for MA, if int, for window.')
+    parser.add_argument('--include', type=str, nargs='+', default=None, help='Only include specified runs.')
+    parser.add_argument('--exclude', type=str, nargs='+', default=None, help='Exclude specified runs.')
+
+    args = parser.parse_args()
+
+    return args
+
+
+def _plot(
+        metrics: List[str],
+        runs: List[str],
+        data: pd.DataFrame,
+        skip_first: int,
+        up_to: Union[int, None],
+        ):
     for metric in metrics:
         minval = maxval = None
         for run in runs:
@@ -46,29 +69,29 @@ def _plot(metrics, runs, data, skip_first, up_to):
         plt.show()
 
 
-def _get_smoothed(series, smoothing):
+def _get_smoothed(series: pd.Series, smoothing: Union[float, int]):
     if isinstance(smoothing, int):
         return list(series.values[:(smoothing - 1)]) + list(np.convolve(
             series.values, np.ones(smoothing), 'valid'
             ) / smoothing)
-    elif isinstance(smoothing, float):
+    if isinstance(smoothing, float):
         vals = series.values
         new = [vals[0]]
         for i in range(1, len(vals)):
             new.append(new[i - 1] * smoothing + (1 - smoothing) * vals[i])
         return new
-    else:
-        raise Exception
+
+    raise Exception
 
 
 def plot(
         root,
         metrics=None,
         exclude=None,
-        skip_first: int or None = 10,
-        up_to: int = None,
-        smoothing: float or int or None = 0.6,
-        include=None,
+        skip_first: Optional[int] = 10,
+        up_to: Optional[int] = None,
+        smoothing: Optional[Union[float, int, None]] = 0.6,
+        include: Optional[List[str]] = None,
         ):
     if metrics is None:
         metrics = ['eval_SeqAcc']
@@ -97,7 +120,7 @@ def plot(
         for metric in metrics:
             if 'top' in metric or 'Acc' in metric:
                 if data[run][metric].max() > 1:
-                   data[run][metric] /= 100
+                    data[run][metric] /= 100
 
     if smoothing:
         metrics_smoothed = []
@@ -111,11 +134,29 @@ def plot(
     _plot(metrics, runs, data, skip_first, up_to)
 
     appended = pd.concat(data.values())
-    acc_metric = 'eval_top1' if 'top1' in metrics else 'eval_SeqAcc' # FIXME breaks when metrics is not None but also not contains eval_SeqAcc
+    table_metric = metrics[0]
 
-    print(appended.groupby('run')[acc_metric].max().sort_values())
-    
+    print(appended.groupby('run')[table_metric].max().sort_values())
+
     if smoothing:
-        print(appended.groupby('run')[f'{acc_metric}_smooth'].max().sort_values())
+        print(appended.groupby('run')[f'{table_metric}_smooth'].max().sort_values())
 
-    print(appended.groupby('run')[acc_metric].last().sort_values())
+    print(appended.groupby('run')[table_metric].last().sort_values())
+
+
+def main():
+    args = parse_args()
+
+    plot(
+        root=args.dir,
+        metrics=args.metrics,
+        skip_first=args.skip_first,
+        up_to=args.up_to,
+        smoothing=args.smoothing,
+        include=args.include,
+        exclude=args.exclude,
+        )
+
+
+if __name__ == '__main__':
+    main()
