@@ -55,6 +55,7 @@ from timmsn.utils import (
     seq2seq_sequence_accuracy,
     initial_log,
     update_summary,
+    wandb_init,
     )
 from timmsn.models import create_model_v2
 from timmsn.data import create_loader, Mixup, FastCollateMixup
@@ -73,7 +74,8 @@ except AttributeError:
     pass
 
 try:
-    import wandb
+    # want to do import to set has_wandb even if not used directly
+    import wandb # pylint: disable=W0611
     has_wandb = True # pylint: disable=C0103
 except ImportError:
     has_wandb = False # pylint: disable=C0103
@@ -427,10 +429,10 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
     if args.log_wandb and args.local_rank == 0:
         if has_wandb:
-            wandb.init(
+            wandb_init(
+                output_dir=output_dir,
                 project=args.wandb_project_prefix + os.path.split(args.output)[-1],
                 name=args.experiment,
-                dir=output_dir,
                 resume='auto',
                 config=args,
                 )
