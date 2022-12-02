@@ -199,8 +199,8 @@ class LetterSeqFormatter(): # pylint: disable=C0115, R0903
 
         return _format_seq(seq, self._max_seq_len)
 
-    def clean_pred(self, raw_pred: np.ndarray) -> Union[str, None]:
-        return _clean_seq(raw_pred, self._max_seq_len)
+    def clean_pred(self, raw_pred: np.ndarray, assert_consistency: bool = True) -> Union[str, None]:
+        return _clean_seq(raw_pred, self._max_seq_len, assert_consistency)
 
 
 @register_formatter
