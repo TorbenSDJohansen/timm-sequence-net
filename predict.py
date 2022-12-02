@@ -8,6 +8,7 @@ import os
 import logging
 import shutil
 
+from functools import partial
 from contextlib import suppress
 
 import torch
@@ -229,7 +230,8 @@ def main(): # pylint: disable=R0914, R0912, R0915
             shutil.rmtree(unpacked_folder)
 
     print('Cleaning predictions and labels.')
-    preds_clean = np.array(list(map(clean_pred, preds)))
+    clean_pred_accept_all = partial(clean_pred, assert_consistency=False)
+    preds_clean = np.array(list(map(clean_pred_accept_all, preds)))
 
     pred_df = pd.DataFrame({
         'filename_full': files,
