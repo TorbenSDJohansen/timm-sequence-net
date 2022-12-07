@@ -12,6 +12,8 @@ import torch
 
 import numpy as np
 
+from torch import nn, Tensor
+
 has_imutils = False # pylint: disable=C0103
 try:
     import imutils
@@ -396,6 +398,26 @@ class PredictSequenceAR: # pylint: disable=R0903
     def __init__(self, decoder: Callable):
         self.decoder = decoder
 
+    def decode_batch(self, model: nn.Module, image: Tensor):
+        batch_preds = []
+        batch_probs = []
+
+        for i in range(image.shape[0]):
+            pred, prob = self.decoder(
+                model=model,
+                image=image[i:(i + 1)],
+                )
+            pred = pred.cpu().numpy()
+            prob = prob.cpu().numpy()
+
+            batch_preds.append(pred)
+            batch_probs.append(prob)
+
+        batch_preds = np.concatenate(batch_preds, axis=0)
+        batch_preds = np.concatenate(batch_preds, axis=0)
+
+        return batch_preds, batch_probs
+
     @torch.no_grad()
     def __call__( # pylint: disable=R0913, R0914
             self,
@@ -410,8 +432,8 @@ class PredictSequenceAR: # pylint: disable=R0903
         Obtain the predictions of a model on a dataset as well as the estimated
         probabilities of the entire sequence (assuming independence, i.e.
         estimated as the product of token probabilities). Iterates over batches
-        of a data loader. Obtains predictions in an auto-regressive way using
-        greedy decoding.
+        of a data loader. Obtains predictions in an auto-regressive way using,
+        e.g., greedy or beam search decoding.
 
         Parameters
         ----------
@@ -463,7 +485,7 @@ class PredictSequenceAR: # pylint: disable=R0903
 
         for batch_idx, (image, target) in enumerate(loader, start=1):
             if batch_idx % 10 == 0 or batch_idx == 1:
-                print(f'Predicting on batch {batch_idx} of {len(loader)}.')
+                print(f'Predicting batch {batch_idx} of {len(loader)}.')
 
             if no_prefetcher:
                 target = target.cuda()
@@ -473,29 +495,37 @@ class PredictSequenceAR: # pylint: disable=R0903
                 image = image.contiguous(memory_format=torch.channels_last) # pylint: disable=E1101
 
             with amp_autocast():
-                for i in range(image.shape[0]):
-                    pred, prob = self.decoder(
-                        model=model,
-                        image=image[i:(i + 1)],
-                        )
-                    pred = pred.cpu().numpy()
-                    prob = prob.cpu().numpy()
+                batch_preds, batch_probs = self.decode_batch(model, image)
 
-                    preds.append(pred)
-                    digit_probs.append(prob)
-                    seq_prob.append(np.prod(prob))
+                preds.append(batch_preds)
+                digit_probs.append(batch_probs)
+                seq_prob.append(np.prod(batch_probs, axis=1))
 
             if retrieve_labels:
                 labels.append(target.cpu().numpy())
 
         preds = np.concatenate(preds, axis=0)
         digit_probs = np.concatenate(digit_probs, axis=0)
-        seq_prob = np.array(seq_prob)
+        seq_prob = np.concatenate(seq_prob, axis=0)
 
         if retrieve_labels:
             labels = np.concatenate(labels)
 
         return preds, seq_prob, files, labels, digit_probs
+
+
+class PredictSequenceBatchWiseAR(PredictSequenceAR):
+    '''When decoder, e.g., greedy can handle batch size > 1, use this for
+    faster decoding.
+
+    '''
+    def decode_batch(self, model: nn.Module, image: Tensor):
+        batch_preds, batch_probs = self.decoder(model=model, image=image)
+
+        batch_preds = batch_preds.cpu().numpy()
+        batch_probs = batch_probs.cpu().numpy()
+
+        return batch_preds, batch_probs
 
 
 class PredictSequenceCTC: # pylint: disable=R0903

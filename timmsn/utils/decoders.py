@@ -26,38 +26,44 @@ def greedy_decode(
     Generate prediction of sequence from image using greedy decoding. Model
     must include methods encode and decode, e.g., seq2seq model.
 
+    If input has batch size 1, break at first `end_symbol`. If batch size > 1,
+    continue to `max_len`, then replace all values after first `end_symbol`
+    with `pad_idx`.
+
     Parameters
     ----------
     model : nn.Module
         Neural network with encode and decode methods, e.g., seq2seq model.
     image : Tensor
-        Input image of shape [1, 3, WIDTH, HEIGHT], i.e. with batch dimension
-        but with "batch size" 1.
+        Input image of shape [B, 3, WIDTH, HEIGHT], i.e. with batch size B.
     max_len : int
         Maximum length of sequence, i.e., predict at most max_len tokens,
         where this includes BoS token.
     start_symbol : int
-        Token used fo BoS.
+        Token used for BoS.
     end_symbol : int
         Token used for EoS.
     pad_sequences : bool
-        Whether to pad all sequences to length `max_len.
+        Whether to pad all sequences to length `max_len`, only relevant when
+        batch size is 1.
     pad_idx : int
-        Value to use for padding when `pad_sequences` is True.
+        Value to use for padding when `pad_sequences` is True or when batch
+        size > 1.
 
     Returns
     -------
     seq: Tensor
-        Decoded sequence from image of shape [1, LENGTH <= `max_len`].
+        Decoded sequence from image of shape [B, LENGTH <= `max_len`].
     prob_seq: Tensor
-        Probability for each element of `seq`.
+        Probability for each element of `seq`, same shape as `seq`.
 
     """
     memory = model.encode(image)
+    batch_size = image.size(0)
 
     # Initialize sequence by placing BoS symbol.
-    seq = torch.ones(1, 1).fill_(start_symbol).type(torch.long).cuda() # pylint: disable=E1101
-    prob_seq = torch.ones(1, 1).fill_(1.0).type(torch.long).cuda() # pylint: disable=E1101
+    seq = torch.ones(batch_size, 1).fill_(start_symbol).type(torch.long).cuda() # pylint: disable=E1101
+    prob_seq = torch.ones(batch_size, 1).fill_(1.0).type(torch.long).cuda() # pylint: disable=E1101
 
     for _ in range(max_len - 1):
         target_mask = generate_square_subsequent_mask(seq.shape[1], 'cuda').type(torch.bool) # pylint: disable=E1101
@@ -76,14 +82,30 @@ def greedy_decode(
         seq = torch.cat([seq, next_token], dim=1) # pylint: disable=E1101
         prob_seq = torch.cat([prob_seq, next_prob], dim=1) # pylint: disable=E1101
 
-        if next_token == end_symbol:
+        if batch_size == 1 and next_token == end_symbol:
+            # If batch size 1, break early once an end_symbol encountered
             break
 
-    if pad_sequences and seq.shape[1] < max_len:
+    if batch_size == 1 and pad_sequences and seq.shape[1] < max_len:
+        # If batch size 1 decoding, early break enabled, and padding needed to
+        # acheive uniform sequence length
         assert pad_idx is not None, 'need to provide value to use for padding'
         diff = max_len - seq.shape[1]
         seq = torch.cat([seq, torch.ones(1, diff).fill_(pad_idx).type(torch.long).cuda()], dim=1) # pylint: disable=E1101
         prob_seq = torch.cat([prob_seq, torch.ones(1, diff).fill_(1.0).type(torch.long).cuda()], dim=1) # pylint: disable=E1101
+
+    if batch_size > 1:
+        assert pad_idx is not None, 'need to provide value to use for padding'
+        earliest_end_symbol = (seq == end_symbol).long().argmax(dim=1)
+
+        for i in range(batch_size):
+            if earliest_end_symbol[i] == 0 or (earliest_end_symbol[i] + 1) == max_len:
+                # When no EOS in seq, or when the symbol is the last element,
+                # nothing needs to be replaced with pad value.
+                continue
+
+            seq[i, (earliest_end_symbol[i] + 1):] = pad_idx
+            prob_seq[i, (earliest_end_symbol[i] + 1):] = 1.0
 
     return seq, prob_seq
 
@@ -131,6 +153,8 @@ def beam_search_decode(
         Probability for each element of `seq`.
 
     """
+    assert image.size(0) == 1, 'beam search decoding requires batch size 1'
+
     memory = model.encode(image) # [1, SeqLen, NumFeatures]
     memory = memory.repeat(beam_size, 1, 1) # [beam_size, SeqLen, NumFeatures]
 
