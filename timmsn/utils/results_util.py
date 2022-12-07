@@ -414,7 +414,7 @@ class PredictSequenceAR: # pylint: disable=R0903
             batch_probs.append(prob)
 
         batch_preds = np.concatenate(batch_preds, axis=0)
-        batch_preds = np.concatenate(batch_preds, axis=0)
+        batch_probs = np.concatenate(batch_probs, axis=0)
 
         return batch_preds, batch_probs
 
