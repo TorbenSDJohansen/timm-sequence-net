@@ -10,6 +10,7 @@ from .metrics import (
     ctc_sequence_accuracy,
     CTCSeqAcc,
     seq2seq_sequence_accuracy,
+    Seq2SeqAccuracy,
     )
 from .results_util import (
     predict_sequence,

@@ -208,7 +208,7 @@ def validate(
 
             with amp_autocast():
                 if args.seq2seq:
-                    # TODO perhaps add kwargs and pass on that is empty if not seq2seq
+                    # TODO perhaps add kwargs and pass one that is empty if not seq2seq
                     # Note how the first token of each sequence (BoS) is not incldued.
                     target_input = target[:, :-1]
                     target_mask, target_padding_mask = create_mask(target_input, PAD_IDX, 'cuda')

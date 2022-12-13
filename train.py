@@ -52,7 +52,7 @@ from timmsn.loss import (
 from timmsn.utils import (
     sequence_accuracy,
     CTCSeqAcc,
-    seq2seq_sequence_accuracy,
+    Seq2SeqAccuracy,
     initial_log,
     update_summary,
     wandb_init,
@@ -398,8 +398,8 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         validate_loss_fn = train_loss_fn
         validate_accuracy_fn = CTCSeqAcc(model.blank)
     elif args.seq2seq:
-        validate_loss_fn = train_loss_fn
-        validate_accuracy_fn = seq2seq_sequence_accuracy
+        validate_loss_fn = Seq2SeqCrossEntropy(pad_idx=PAD_IDX).cuda()
+        validate_accuracy_fn = Seq2SeqAccuracy(PAD_IDX)
     else:
         validate_loss_fn = SequenceCrossEntropy().cuda()
         validate_accuracy_fn = sequence_accuracy
