@@ -393,12 +393,23 @@ class PredictSequenceAR: # pylint: disable=R0903
     ----------
     decoder : Callable
         Specified decoder scheme (e.g., greedy, beam), passes as callable.
+    decoder_is_elementwise : bool
+        If True, indicates that the decoder only works on batch size 1, and
+        that decoding therefore needs to happen image by image rather than on a
+        batch of images at once. Otherwise indicates that decoder can work on
+        an entire batch of images at once.
 
     """
-    def __init__(self, decoder: Callable):
+    def __init__(self, decoder: Callable, decoder_is_elementwise: bool = True):
         self.decoder = decoder
+        self.decoder_is_elementwise = decoder_is_elementwise
 
-    def decode_batch(self, model: nn.Module, image: Tensor):
+        if self.decoder_is_elementwise:
+            self.decode_batch = self.decode_batch_elementwise
+        else:
+            self.decode_batch = self.decode_batch_batchwise
+
+    def decode_batch_elementwise(self, model: nn.Module, image: Tensor):
         batch_preds = []
         batch_probs = []
 
@@ -415,6 +426,14 @@ class PredictSequenceAR: # pylint: disable=R0903
 
         batch_preds = np.concatenate(batch_preds, axis=0)
         batch_probs = np.concatenate(batch_probs, axis=0)
+
+        return batch_preds, batch_probs
+
+    def decode_batch_batchwise(self, model: nn.Module, image: Tensor):
+        batch_preds, batch_probs = self.decoder(model=model, image=image)
+
+        batch_preds = batch_preds.cpu().numpy()
+        batch_probs = batch_probs.cpu().numpy()
 
         return batch_preds, batch_probs
 
@@ -512,20 +531,6 @@ class PredictSequenceAR: # pylint: disable=R0903
             labels = np.concatenate(labels)
 
         return preds, seq_prob, files, labels, digit_probs
-
-
-class PredictSequenceBatchWiseAR(PredictSequenceAR):
-    '''When decoder, e.g., greedy can handle batch size > 1, use this for
-    faster decoding.
-
-    '''
-    def decode_batch(self, model: nn.Module, image: Tensor):
-        batch_preds, batch_probs = self.decoder(model=model, image=image)
-
-        batch_preds = batch_preds.cpu().numpy()
-        batch_probs = batch_probs.cpu().numpy()
-
-        return batch_preds, batch_probs
 
 
 class PredictSequenceCTC: # pylint: disable=R0903

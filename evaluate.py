@@ -62,6 +62,13 @@ try:
 except AttributeError:
     pass
 
+has_torchmetrics = False # pylint: disable=C0103
+try:
+    from torchmetrics import CharErrorRate
+    has_torchmetrics = True # pylint: disable=C0103
+except ImportError:
+    pass
+
 
 torch.backends.cudnn.benchmark = True
 _logger = logging.getLogger('validate') # pylint: disable=C0103
@@ -197,11 +204,15 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     model.eval()
 
     if args.seq2seq:
-        decoder_type = args.decoder.split('-')[0] if args.decoder else 'beam'
-        beam_size = int(args.decoder.split('-')[1]) if '-' in args.decoder else 3 # FIXME breaks if args.decoder is None
+        decoder_type = args.decoder.split('-')[0] if args.decoder else 'greedy'
+
+        beam_size = 3
+
+        if decoder_type == 'beam' and '-' in args.decoder:
+            beam_size = int(args.decoder.split('-')[1])
+
         # Note that when `decoder_type` is, e.g., greedy, `beam_size` is
         # properly discarded/not used in `DecoderFactory`
-
         decoder = DecoderFactory(
             decoder_type=decoder_type,
             max_len=len(args.num_classes),
@@ -211,7 +222,11 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
             pad_sequences=True,
             pad_idx=PAD_IDX,
             )
-        predict_fn = PredictSequenceAR(decoder=decoder)
+
+        predict_fn = PredictSequenceAR(
+            decoder=decoder,
+            decoder_is_elementwise=decoder_type != 'greedy',
+            )
     elif args.ctc:
         predict_fn = PredictSequenceCTC( # TODO change CTC formatter to use the global IDXs etc., right now messy
             blank=model.blank,
@@ -245,7 +260,12 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     acc = 100 * (pred_df['label'] == pred_df['pred']).mean()
     print(f'Accuracy: {acc:.2f}%.')
 
-    if args.return_individual_probs: # Predictions from
+    if has_torchmetrics:
+        metric = CharErrorRate()
+        cer = 100 * metric(pred_df['pred'].values, pred_df['label'].values)
+        print(f'CER: {cer:.2f}%. NOTE: CER might not be meaningful for many tasks.')
+
+    if args.return_individual_probs:
         for i, probs in enumerate(digit_probs.T):
             pred_df[f'prob_{i}'] = probs
 
