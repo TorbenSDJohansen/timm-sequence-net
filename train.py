@@ -178,6 +178,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         drop_modules=args.drop_modules,
         image_size=args.input_size,
         classifier_name=args.classifier,
+        tl_from_input_size=args.tl_from_input_size,
         )
     if args.num_classes is None:
         assert hasattr(model, 'num_classes'), 'Model must have `num_classes` attr if not set on cmd line/config.'

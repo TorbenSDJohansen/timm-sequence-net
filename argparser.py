@@ -348,6 +348,8 @@ def construct_parser(): # pylint: disable=R0915
     parser.add_argument('--ctc', action='store_true', default=False, help='Use CTC loss, method to predict, etc.')
     parser.add_argument('--seq2seq', action='store_true', default=False, help='Use Seq2Seq loss, method to predict, etc.')
     parser.add_argument('--decoder', type=str, default=None, help='Type of decoder (e.g., greedy, beam-X (X is int and controls beam size) to use for evalution, prediction for autoregressive models.')
+    parser.add_argument('--tl-from-input-size', type=int, nargs='+', default=None,
+                        help='When using --initial-checkpoint and TL to other image size with ViT-style model, pass original input size to allow proper resizing of positional embedding.')
 
     # TODO filetypes (perhaps see BYU projects, might be something there to grab)
 

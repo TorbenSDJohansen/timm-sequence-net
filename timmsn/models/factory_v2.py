@@ -43,6 +43,7 @@ def create_model_v2(
         feature_extractor_name: str,
         image_size: Union[List[int], Tuple[int]],
         classifier_name: str,
+        tl_from_input_size: List[int] = None,
         sqnet_version: str = 'v2',
         pretrained=False,
         checkpoint_path='',
@@ -96,6 +97,11 @@ def create_model_v2(
         )
 
     if checkpoint_path:
-        load_checkpoint(model, checkpoint_path, to_drop=drop_modules)
+        load_checkpoint(
+            model=model,
+            checkpoint_path=checkpoint_path,
+            to_drop=drop_modules,
+            tl_from_input_size=tl_from_input_size,
+            )
 
     return model
