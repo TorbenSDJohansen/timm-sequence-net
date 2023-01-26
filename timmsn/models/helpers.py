@@ -53,7 +53,7 @@ def resize_pos_embed(
         gs_old: Tuple[int],
         gs_new: Tuple[int],
         ):
-    print('Resuze position embedding grid-size from {} to {}'.format(gs_old, gs_new))
+    print('Resize position embedding grid-size from {} to {}'.format(gs_old, gs_new))
     posemb_prefix, posemb_grid = posemb[:, :num_prefix_tokens], posemb[0, num_prefix_tokens:]
 
     posemb_grid = posemb_grid.reshape(1, *gs_old, -1).permute(0, 3, 1, 2)
