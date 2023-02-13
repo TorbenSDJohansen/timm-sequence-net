@@ -23,7 +23,8 @@ def register_formatter(func: types.FunctionType):
     formatter_name = func.__name__
 
     # check formatter is not re-defined (if multiple with same name)
-    assert formatter_name not in _FORMATTER_ENTRYPOINTS, formatter_name
+    if formatter_name in _FORMATTER_ENTRYPOINTS:
+        raise NameError(f'Trying to re-define formatter not allowed: {formatter_name}')
 
     # add entries to registry dict
     _FORMATTER_ENTRYPOINTS[formatter_name] = func
@@ -46,6 +47,6 @@ def is_formatter(formatter_name: str) -> bool:
 
 
 def formatter_entrypoint(formatter_name: str) -> types.FunctionType:
-    """Fetch a formatter entrypoint for specified formatter name.
+    """ Fetch a formatter entrypoint for specified formatter name.
     """
     return _FORMATTER_ENTRYPOINTS[formatter_name]

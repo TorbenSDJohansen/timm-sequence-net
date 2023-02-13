@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-Created on Thu Sep 23 19:52:01 2021
-
 @author: sa-tsdj
+
 """
 
 
@@ -12,6 +11,12 @@ from .date_seq2seq import Seq2SeqDateFormatter
 from .name import NameFormatter
 from .numberseq import NumSeqFormatter
 from .letterseq import LetterSeqFormatter
+from .charseq import (
+    construct_map,
+    CharSeqFormatter,
+    CharSeqSepFormatter,
+    CharSeqSepSubsetFormatter,
+    )
 
 from .factory import create_formatter
 from .registry import (
