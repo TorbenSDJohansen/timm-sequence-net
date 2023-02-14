@@ -377,7 +377,7 @@ def _search_config(parser: argparse.ArgumentParser) -> str:
         return args_checkpoint
 
     if os.path.isfile(args_output):
-        print(f'--config not specified but able to infer from --output; using {args_output}')
+        print(f'--config not specified but able to infer from --output and --experiment; using {args_output}')
         return args_output
 
     return ''
