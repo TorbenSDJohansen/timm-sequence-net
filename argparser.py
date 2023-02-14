@@ -6,6 +6,9 @@
 # pylint: disable=C0301
 
 import argparse
+import os
+
+from typing import Tuple
 
 import yaml
 
@@ -355,14 +358,47 @@ def construct_parser(): # pylint: disable=R0915
     return config_parser, parser
 
 
-def parse_args(): # pylint: disable=C0116
+def _search_config(parser: argparse.ArgumentParser) -> str:
+    args = parser.parse_args()
+
+    if not (args.checkpoint or args.output):
+        return ''
+
+    args_checkpoint = os.path.join(
+        os.path.dirname(args.checkpoint), 'args.yaml',
+        )
+    args_output = os.path.join(args.output, args.experiment, 'args.yaml')
+
+    if os.path.isfile(args_checkpoint) and os.path.isfile(args_output):
+        return ''
+
+    if os.path.isfile(args_checkpoint):
+        print(f'--config not specified but able to infer from --checkpoint; using {args_checkpoint}')
+        return args_checkpoint
+
+    if os.path.isfile(args_output):
+        print(f'--config not specified but able to infer from --output; using {args_output}')
+        return args_output
+
+    return ''
+
+
+def _load_defaults_from_config(config: str, parser: argparse.Namespace):
+    with open(config, 'r') as f: # pylint: disable=C0103, W1514
+        cfg = yaml.safe_load(f)
+        parser.set_defaults(**cfg)
+
+
+def parse_args() -> Tuple[argparse.Namespace, str]: # pylint: disable=C0116
     config_parser, parser = construct_parser()
     # Do we have a config file to parse?
     args_config, remaining = config_parser.parse_known_args()
     if args_config.config:
-        with open(args_config.config, 'r') as f: # pylint: disable=C0103
-            cfg = yaml.safe_load(f)
-            parser.set_defaults(**cfg)
+        _load_defaults_from_config(args_config.config, parser)
+    else:
+        config = _search_config(parser)
+        if config:
+            _load_defaults_from_config(config, parser)
 
     # The main arg parser parses the rest of the args, the usual
     # defaults will have been overridden if config file specified.
