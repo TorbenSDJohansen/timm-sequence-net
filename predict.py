@@ -191,11 +191,15 @@ def main(): # pylint: disable=R0914, R0912, R0915
     model.eval()
 
     if args.seq2seq:
-        decoder_type = args.decoder.split('-')[0] if args.decoder else 'beam'
-        beam_size = int(args.decoder.split('-')[1]) if '-' in args.decoder else 3 # FIXME breaks if args.decoder is None
+        decoder_type = args.decoder.split('-')[0] if args.decoder else 'greedy'
+
+        beam_size = 3
+
+        if decoder_type == 'beam' and '-' in args.decoder:
+            beam_size = int(args.decoder.split('-')[1])
+
         # Note that when `decoder_type` is, e.g., greedy, `beam_size` is
         # properly discarded/not used in `DecoderFactory`
-
         decoder = DecoderFactory(
             decoder_type=decoder_type,
             max_len=len(args.num_classes),
@@ -205,7 +209,11 @@ def main(): # pylint: disable=R0914, R0912, R0915
             pad_sequences=True,
             pad_idx=PAD_IDX,
             )
-        predict_fn = PredictSequenceAR(decoder=decoder)
+
+        predict_fn = PredictSequenceAR(
+            decoder=decoder,
+            decoder_is_elementwise=decoder_type != 'greedy',
+            )
     elif args.ctc:
         predict_fn = PredictSequenceCTC( # TODO change CTC formatter to use the global IDXs etc., right now messy
             blank=model.blank,
