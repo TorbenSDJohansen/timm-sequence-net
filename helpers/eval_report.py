@@ -52,7 +52,7 @@ def get_stats(directory):
         if not os.path.isfile(fn_pred):
             continue
 
-        pred = pd.read_csv(fn_pred)
+        pred = pd.read_csv(fn_pred, keep_default_na=False)
         pred['Model'] = folder
 
         preds.append(pred)
