@@ -47,6 +47,7 @@ def main():
         assert len(folders) == 1
         root = folders[0]
         folders = [os.path.join(root, x) for x in os.listdir(root)]
+        folders = [x for x in folders if os.path.isdir(x)]
 
     for folder in folders:
         remove(folder, keep)
