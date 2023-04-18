@@ -54,7 +54,7 @@ def format_seq(
         format_chunk: Callable,
         clean_chunk: Callable,
         ) -> np.ndarray:
-    if len(raw_seq) > max_seq_len:
+    if len(raw_seq) > max_seq_len: # FIXME if max_seq_len is low and raw_seq is 0=Mangler this will fail but should not
         raise ValueError(f'Input seq. longer than max. seq. len.: {len(raw_seq)} > {max_seq_len}')
 
     if sep_value is None:
