@@ -299,7 +299,8 @@ def predict_sequence_v2( # pylint: disable=R0913, R0914
         no_prefetcher: bool,
         channels_last: bool,
         retrieve_labels: bool = False,
-        ) -> (np.ndarray, np.ndarray, np.ndarray, np.ndarray or list):
+        retrieve_all_probs: bool = False,
+        ):
     """
     Obtain the predictions of a model on a dataset as well as the estimated
     probabilities of the entire sequence (assuming independence, i.e. estimated
@@ -322,6 +323,9 @@ def predict_sequence_v2( # pylint: disable=R0913, R0914
         Whether to retrieve the labels from the DataLoader. Note that these may
         not always exist, hence the option NOT to retrieve labels. The default
         is False.
+    retrieve_all_probs : bool
+        Whether to retrieve probabilities/certainties of each candidate element
+        at each step of the sequence.
 
     Returns
     -------
@@ -339,9 +343,14 @@ def predict_sequence_v2( # pylint: disable=R0913, R0914
     labels : np.ndarray or empty list
         Array of shape (number of observations,) with labels or, provided
         `retrieve_labels` is False, an empty list.
-    digit_probs : np.ndarray
+    token_probs : Union[np.ndarray, Dict[str, np.ndarray]]
         Array of shape (number of observations, length of sequence) with the
         predicted probabilities for each element in each sequence.
+        Optionally, if `retrieve_all_probs=True`, dictionary with keys "max"
+        and "full", with associated values original `token_probs` and List of
+        length equal to sequence length, with each element i of shape
+        batch-size x nb-tokens(i), which may differ for different j != i,
+        respectively
 
     """
     probabilities = []
@@ -377,13 +386,16 @@ def predict_sequence_v2( # pylint: disable=R0913, R0914
         ) for j in range(len(probabilities[0]))]
 
     preds = np.c_[[np.argmax(p, axis=1) for p in probabilities_flat]].T
-    digit_probs = np.c_[[np.max(p, axis=1) for p in probabilities_flat]].T
-    seq_prob = np.prod(digit_probs, axis=1)
+    token_probs = np.c_[[np.max(p, axis=1) for p in probabilities_flat]].T
+    seq_prob = np.prod(token_probs, axis=1)
 
     if retrieve_labels:
         labels = np.concatenate(labels)
 
-    return preds, seq_prob, files, labels, digit_probs
+    if retrieve_all_probs:
+        token_probs = {'max': token_probs, 'full': probabilities_flat}
+
+    return preds, seq_prob, files, labels, token_probs
 
 
 class PredictSequenceAR: # pylint: disable=R0903
@@ -405,11 +417,11 @@ class PredictSequenceAR: # pylint: disable=R0903
         self.decoder_is_elementwise = decoder_is_elementwise
 
         if self.decoder_is_elementwise:
-            self.decode_batch = self.decode_batch_elementwise
+            self.decode_batch = self._decode_batch_elementwise
         else:
-            self.decode_batch = self.decode_batch_batchwise
+            self.decode_batch = self._decode_batch_batchwise
 
-    def decode_batch_elementwise(self, model: nn.Module, image: Tensor):
+    def _decode_batch_elementwise(self, model: nn.Module, image: Tensor):
         batch_preds = []
         batch_probs = []
 
@@ -429,7 +441,7 @@ class PredictSequenceAR: # pylint: disable=R0903
 
         return batch_preds, batch_probs
 
-    def decode_batch_batchwise(self, model: nn.Module, image: Tensor):
+    def _decode_batch_batchwise(self, model: nn.Module, image: Tensor):
         batch_preds, batch_probs = self.decoder(model=model, image=image)
 
         batch_preds = batch_preds.cpu().numpy()
@@ -446,7 +458,8 @@ class PredictSequenceAR: # pylint: disable=R0903
             no_prefetcher: bool,
             channels_last: bool,
             retrieve_labels: bool = False,
-            ) -> (np.ndarray, np.ndarray, np.ndarray, np.ndarray or list):
+            retrieve_all_probs: bool = False,
+            ):
         """
         Obtain the predictions of a model on a dataset as well as the estimated
         probabilities of the entire sequence (assuming independence, i.e.
@@ -470,6 +483,9 @@ class PredictSequenceAR: # pylint: disable=R0903
             Whether to retrieve the labels from the DataLoader. Note that these may
             not always exist, hence the option NOT to retrieve labels. The default
             is False.
+        retrieve_all_probs : bool
+            Whether to retrieve probabilities/certainties of each candidate
+            element at each step of the sequence.
 
         Returns
         -------
@@ -487,13 +503,16 @@ class PredictSequenceAR: # pylint: disable=R0903
         labels : np.ndarray or empty list
             Array of shape (number of observations,) with labels or, provided
             `retrieve_labels` is False, an empty list.
-        digit_probs : np.ndarray
+        token_probs : np.ndarray
             Array of shape (number of observations, length of sequence) with the
             predicted probabilities for each element in each sequence.
 
         """
+        if retrieve_all_probs:
+            raise NotImplementedError('PredictSequenceAR does not support retrieve_all_probs')
+
         preds = []
-        digit_probs = []
+        token_probs = []
         seq_prob = []
         labels = []
 
@@ -517,20 +536,20 @@ class PredictSequenceAR: # pylint: disable=R0903
                 batch_preds, batch_probs = self.decode_batch(model, image)
 
                 preds.append(batch_preds)
-                digit_probs.append(batch_probs)
+                token_probs.append(batch_probs)
                 seq_prob.append(np.prod(batch_probs, axis=1))
 
             if retrieve_labels:
                 labels.append(target.cpu().numpy())
 
         preds = np.concatenate(preds, axis=0)
-        digit_probs = np.concatenate(digit_probs, axis=0)
+        token_probs = np.concatenate(token_probs, axis=0)
         seq_prob = np.concatenate(seq_prob, axis=0)
 
         if retrieve_labels:
             labels = np.concatenate(labels)
 
-        return preds, seq_prob, files, labels, digit_probs
+        return preds, seq_prob, files, labels, token_probs
 
 
 class PredictSequenceCTC: # pylint: disable=R0903
@@ -560,7 +579,8 @@ class PredictSequenceCTC: # pylint: disable=R0903
             no_prefetcher: bool,
             channels_last: bool,
             retrieve_labels: bool = False,
-            ) -> (np.ndarray, np.ndarray, np.ndarray, np.ndarray or list):
+            retrieve_all_probs: bool = False,
+            ):
         """
         Obtain the predictions of a model on a dataset as well as the estimated
         probabilities of the entire sequence (assuming independence, i.e.
@@ -584,6 +604,9 @@ class PredictSequenceCTC: # pylint: disable=R0903
             Whether to retrieve the labels from the DataLoader. Note that these may
             not always exist, hence the option NOT to retrieve labels. The default
             is False.
+        retrieve_all_probs : bool
+            Whether to retrieve probabilities/certainties of each candidate
+            element at each step of the sequence.
 
         Returns
         -------
@@ -601,13 +624,16 @@ class PredictSequenceCTC: # pylint: disable=R0903
         labels : np.ndarray or empty list
             Array of shape (number of observations,) with labels or, provided
             `retrieve_labels` is False, an empty list.
-        digit_probs : np.ndarray
+        token_probs : np.ndarray
             Array of shape (number of observations, length of sequence) with the
             predicted probabilities for each element in each sequence.
 
         """
+        if retrieve_all_probs:
+            raise NotImplementedError('PredictSequenceCTC does not support retrieve_all_probs')
+
         preds = []
-        digit_probs = []
+        token_probs = []
         seq_prob = []
         labels = []
 
@@ -645,20 +671,20 @@ class PredictSequenceCTC: # pylint: disable=R0903
                     prob = np.concatenate([prob, [1.0] * diff])
 
                 preds.append(pred.reshape(1, self.max_len))
-                digit_probs.append(prob.reshape(1, self.max_len))
+                token_probs.append(prob.reshape(1, self.max_len))
                 seq_prob.append(np.prod(prob))
 
             if retrieve_labels:
                 labels.append(target.cpu().numpy())
 
         preds = np.concatenate(preds, axis=0)
-        digit_probs = np.concatenate(digit_probs, axis=0)
+        token_probs = np.concatenate(token_probs, axis=0)
         seq_prob = np.array(seq_prob)
 
         if retrieve_labels:
             labels = np.concatenate(labels)
 
-        return preds, seq_prob, files, labels, digit_probs
+        return preds, seq_prob, files, labels, token_probs
 
 
 def eval_sequence(

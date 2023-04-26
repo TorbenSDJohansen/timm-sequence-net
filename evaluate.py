@@ -236,13 +236,14 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     else:
         predict_fn = predict_sequence_v2
 
-    preds, seq_prob, files, labels, digit_probs = predict_fn(
+    preds, seq_prob, files, labels, token_probs = predict_fn(
         model=model,
         loader=loader,
         amp_autocast=amp_autocast,
         no_prefetcher=args.no_prefetcher,
         channels_last=args.channels_last,
         retrieve_labels=True,
+        retrieve_all_probs=args.retrieve_all_probs,
         )
 
     print('Cleaning predictions and labels.')
@@ -263,11 +264,18 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     if has_torchmetrics:
         metric = CharErrorRate()
         cer = 100 * metric(pred_df['pred'].values, pred_df['label'].values)
-        print(f'CER: {cer:.2f}%. NOTE: CER might not be meaningful for many tasks.')
+        print(f'CER: {cer:.2f}%. NOTE: CER might not be meaningful for all tasks.')
 
-    if args.return_individual_probs:
-        for i, probs in enumerate(digit_probs.T):
-            pred_df[f'prob_{i}'] = probs
+    if args.return_individual_probs or args.retrieve_all_probs:
+        if isinstance(token_probs, np.ndarray):
+            for i, probs in enumerate(token_probs.T):
+                pred_df[f'prob_{i}'] = probs
+        else:
+            for i in range(len(token_probs['full'])):
+                pred_df[f'prob_{i}'] = token_probs['max'][:, i]
+
+                for j, probs in enumerate(token_probs['full'][i].T):
+                    pred_df[f'prob_{i}_{j}'] = probs
 
     os.makedirs(output_dir, exist_ok=False)
     print(f'Writing output to "{output_dir}".')

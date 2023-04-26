@@ -323,6 +323,8 @@ def construct_parser(): # pylint: disable=R0915
                         help='Replace initial transform(s) with other resize method.')
     parser.add_argument('--return-individual-probs', action='store_true', default=False,
                         help='Return prob. of each element in sequence when predicting.')
+    parser.add_argument('--retrieve-all-probs', action='store_true', default=False,
+                        help='Return prob. of each candidate element for each element in sequence when predicting.')
     parser.add_argument('--initial-log', action='store_true', default=False,
                         help='Whether to perform initial save of train and eval images.')
     parser.add_argument('--plots', type=str, nargs='+', default=None, choices=['montage', 'cov-acc', 'cer-acc'],
