@@ -4,7 +4,11 @@
 """
 
 
-from .setup_functions import prepare_labels, prepare_fnames
+from .setup_functions import (
+    prepare_labels,
+    prepare_labels_tarball,
+    prepare_fnames,
+    )
 from .metrics import (
     sequence_accuracy,
     ctc_sequence_accuracy,

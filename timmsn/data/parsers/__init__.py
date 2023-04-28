@@ -10,4 +10,5 @@ from .parser_sequence_net import (
     setup_sqnet_parser,
     setup_bdatasets_parser,
     setup_sqnet_parser_predict_folders,
+    setup_tarball_parser,
     )

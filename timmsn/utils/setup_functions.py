@@ -8,11 +8,21 @@ Script to contain a few simple functions to avoid code copying between scripts.
 
 import os
 
+from typing import Dict, List, Set, Tuple, Union
+
 import numpy as np
 import pandas as pd
 
 
 ALLOWED_FILETYPES = {'.npy', '.csv'}
+
+def load_label_file(file: Union[str, os.PathLike]) -> np.ndarray:
+    if file[-4:] == '.npy':
+        return np.load(file, allow_pickle=True)
+    if file[-4:] == '.csv':
+        return pd.read_csv(file, keep_default_na=False).values
+
+    raise ValueError(f'file must be .npy or .csvo, gto {file}')
 
 
 def _remove_labels_with_no_image(image_dir: str, labels: np.ndarray) -> np.ndarray:
@@ -44,7 +54,9 @@ def _get_labels_info(cells: list, root_labels: str, root_images: str) -> dict:
 
         pot_files = [x for x in os.listdir(label_dir) if x.startswith(fname_prefix)]
         pot_files = [x for x in pot_files if x[len(fname_prefix):] in ALLOWED_FILETYPES]
-        assert len(pot_files) == 1, f'Multiple potential label files {pot_files}'
+
+        if len(pot_files) != 1:
+            raise ValueError(f'Multiple potential label files {pot_files}')
 
         labels_info[cell] = {
             'labels': os.path.join(label_dir, pot_files[0]),
@@ -52,15 +64,6 @@ def _get_labels_info(cells: list, root_labels: str, root_images: str) -> dict:
             }
 
     return labels_info
-
-
-def _load_label_file(file: str) -> np.ndarray:
-    if file[-4:] == '.npy':
-        return np.load(file, allow_pickle=True)
-    if file[-4:] == '.csv':
-        return pd.read_csv(file, keep_default_na=False).values
-
-    raise Exception('...')
 
 
 def prepare_labels(cells: list, root_labels: str, root_images: str) -> np.ndarray:
@@ -116,7 +119,7 @@ def prepare_labels(cells: list, root_labels: str, root_images: str) -> np.ndarra
     for value in labels_info.values():
         value['array'] = _remove_labels_with_no_image(
             image_dir=value['image_dir'],
-            labels=_load_label_file(value['labels']),
+            labels=load_label_file(value['labels']),
             )
         value['array'][:, 0] = [
             ''.join((value['image_dir'], f)) for f in value['array'][:, 0]
@@ -124,6 +127,88 @@ def prepare_labels(cells: list, root_labels: str, root_images: str) -> np.ndarra
     labels_merged = np.concatenate(
         [value['array'] for value in labels_info.values()]
         )
+    return labels_merged
+
+
+def remove_labels_with_no_image_from_tar(
+        tar_fnames_set: Set[str],
+        labels: np.ndarray,
+        image_prefix: str,
+        ) -> np.ndarray:
+    ''' This method ensures that only files where we have the label and
+    the image are maintained.
+
+    '''
+    # Add image prefix to find image in tar; do NOT use os.path.join, as that
+    # may merge by "\\", which then cannot be used to find image in tar
+    labels[:, 0] = ['/'.join([image_prefix, f]) for f in labels[:, 0]]
+
+    if len(labels[:, 0]) != len(set(labels[:, 0])):
+        raise ValueError('duplicate in labels')
+
+    labels_dict = {labels[i, 0]: labels[i, 1] for i in range(len(labels))}
+    overlap = tar_fnames_set.intersection(set(labels[:, 0]))
+
+    labels_dict_pruned = {
+        k: v for k, v in labels_dict.items() if k in overlap
+        }
+
+    labels_array = np.array(
+        [[x, y] for x, y in labels_dict_pruned.items()],
+        dtype=object,
+        )
+
+    return labels_array
+
+
+def get_tarball_labels_info(
+        cells: List[Tuple[Union[str, os.PathLike], str]],
+        ) -> List[Dict[str, Union[str, os.PathLike]]]:
+    labels_info = []
+
+    for cell in cells:
+        label_dir, fname_prefix = os.path.split(cell[0])
+
+        pot_files = [x for x in os.listdir(label_dir) if x.startswith(fname_prefix)]
+        pot_files = [x for x in pot_files if x[len(fname_prefix):] in ALLOWED_FILETYPES]
+
+        if len(pot_files) != 1:
+            raise ValueError(f'Multiple potential label files {pot_files}')
+
+        labels_info.append({
+            'labels': os.path.join(label_dir, pot_files[0]),
+            'image_prefix': cell[1],
+            })
+
+    return labels_info
+
+
+def prepare_labels_tarball(
+        cells: List[Tuple[Union[str, os.PathLike], str]],
+        tar_fnames_set: Set[str],
+        ) -> np.ndarray:
+    cells = cells.copy()
+
+    for i, element in enumerate(cells):
+        if isinstance(element, str):
+            cells[i] = (element, element)
+        else:
+            if not isinstance(element, tuple) and len(element) == 2:
+                raise ValueError(f'Each element of cells must be str or 2-element tuple, got {element}')
+
+    labels_info = get_tarball_labels_info(cells)
+
+    for value in labels_info:
+        value['array'] = remove_labels_with_no_image_from_tar(
+            tar_fnames_set=tar_fnames_set,
+            labels=load_label_file(value['labels']),
+            image_prefix=value['image_prefix'],
+            )
+
+    labels_merged = np.concatenate(
+        [value['array'] for value in labels_info]
+        )
+
     return labels_merged
 
 
