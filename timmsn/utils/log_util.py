@@ -68,7 +68,7 @@ def initial_log(
     labels = np.array([x for x in samples[:, 1]])
     labels_clean = np.array(list(map(clean_pred, labels.astype(int))))
 
-    if has_cv2:
+    if has_cv2 and not args.read_from_tar:
         montage_maker = MontageMaker(
             files=files,
             im_shape=tuple(args.input_size[-2:][::-1]),

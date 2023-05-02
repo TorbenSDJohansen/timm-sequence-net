@@ -448,13 +448,18 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
             _logger.warning("You've requested to log metrics to wandb but package not found. "
                             "Metrics not being logged to wandb, try `pip install wandb`")
 
-    if args.initial_log:
-        assert clean_pred is not None
-        if args.rank == 0:
-            initial_log(
-                args, output_dir, loader_train, loader_eval, clean_pred,
-                log_wandb=args.log_wandb and has_wandb, mixup_fn=mixup_fn,
-                )
+    if args.initial_log and args.local_rank == 0:
+        if clean_pred is None:
+            raise ValueError('clean_pred cannot be None when doing --initial-log')
+
+        if args.read_from_tar:
+            _logger.warning('montage from --initial-log will not be created as '
+                            '--read-from-tar specified')
+
+        initial_log(
+            args, output_dir, loader_train, loader_eval, clean_pred,
+            log_wandb=args.log_wandb and has_wandb, mixup_fn=mixup_fn,
+            )
 
     try:
         for epoch in range(start_epoch, num_epochs):
