@@ -42,7 +42,11 @@ from timmsn.utils import (
     )
 from timmsn.models import create_model_v2
 from timmsn.data import create_loader
-from timmsn.data.parsers import setup_sqnet_parser, setup_bdatasets_parser
+from timmsn.data.parsers import (
+    setup_sqnet_parser,
+    setup_tarball_parser,
+    setup_bdatasets_parser,
+    )
 from timmsn.data.formatters.constants import PAD_IDX, BOS_IDX, EOS_IDX
 
 # other imports
@@ -103,7 +107,9 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
             formatter_kwargs=args.formatter_kwargs,
             )
     elif args.formatter is not None:
-        parser_eval, _, clean_pred, num_classes = setup_sqnet_parser(
+        setup_fn = setup_tarball_parser if args.read_from_tar else setup_sqnet_parser
+
+        parser_train, parser_eval, clean_pred, num_classes = setup_fn(
             purpose='test',
             dataset=args.dataset,
             data_dir=args.data_dir,
@@ -308,7 +314,10 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
             fn_cer_acc_plot=os.path.join(output_dir, 'cer_acc.png'),
             )
 
-    if args.plots is not None and 'montage' in args.plots:
+    if args.plots is not None and 'montage' in args.plots and args.read_from_tar:
+        _logger.warning('montage from --plots will not be created as '
+                        '--read-from-tar specified')
+    elif args.plots is not None and 'montage' in args.plots:
         if has_cv2:
             montage_maker = MontageMaker(
                 files=files,
