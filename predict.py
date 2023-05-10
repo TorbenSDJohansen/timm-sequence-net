@@ -267,7 +267,10 @@ def main(): # pylint: disable=R0914, R0912, R0915
 
     pred_df.to_csv(os.path.join(output_dir, 'preds.csv'), index=False)
 
-    if args.plots is not None and 'montage' in args.plots:
+    if args.plots is not None and 'montage' in args.plots and args.read_from_tar:
+        _logger.warning('montage from --initial-log will not be created as '
+                        '--read-from-tar specified')
+    elif args.plots is not None and 'montage' in args.plots:
         if has_cv2:
             montage_maker = MontageMaker(
                 files=files,
