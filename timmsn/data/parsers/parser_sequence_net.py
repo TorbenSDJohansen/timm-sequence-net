@@ -22,7 +22,12 @@ from torch.utils.data import get_worker_info
 from timm.data.parsers.parser import Parser
 
 from timmsn.data.formatters import create_formatter, list_formatters
-from timmsn.utils import prepare_labels, prepare_labels_tarball, prepare_fnames
+from timmsn.utils import (
+    prepare_labels,
+    prepare_labels_tarball,
+    prepare_fnames,
+    prepare_fnames_tarball,
+    )
 
 try:
     from sklearn.model_selection import train_test_split
@@ -76,7 +81,7 @@ class ParserSequenceNet(Parser):
     def lower(self): # Hack to avoid lower casting issue in timm.data.dataset_factory pylint: disable=C0116
         return self
 
-    def startswith(self, argument): # Hack to avoid start swith issue in timm.data.dataset_factory pylint: disable=W0613, R0201, C0116
+    def startswith(self, argument): # Hack to avoid start swith issue in timm.data.dataset_factory pylint: disable=W0613, C0116
         return False
 
     @staticmethod
@@ -195,6 +200,75 @@ class ParserTar(ParserSequenceNet):
         return cls(labels_1, tar), cls(labels_2, tar)
 
 
+class ParserTarPredict(Parser):
+    ''' Inspired by https://github.com/jotaf98/simple-tar-dataset
+    '''
+    def __init__(
+            self,
+            files: np.ndarray,
+            tar: Union[str, os.PathLike], # or ParserTar
+            ):
+        super().__init__()
+
+        self.files = files
+
+        if not isinstance(tar, ParserTarPredict):
+            worker = get_worker_info()
+            worker = worker.id if worker else None
+
+            self.tar_obj = {worker: tarfile.open(tar, 'r')}
+            self.tar = tar
+
+            members = sorted(self.tar_obj[worker].getmembers(), key=lambda m: m.name)
+            self.members_by_name = {m.name: m for m in members}
+        else:
+            self.members_by_name = tar.members_by_name
+            self.tar = tar.archive
+            self.tar_obj = {}
+
+    def get_file(self, name):
+        worker = get_worker_info()
+        worker = worker.id if worker else None
+
+        if worker not in self.tar_obj:
+            self.tar_obj[worker] = tarfile.open(self.tar)
+
+        return self.tar_obj[worker].extractfile(self.members_by_name[name])
+
+    def __getitem__(self, index):
+        path = self.files[index]
+        image = self.get_file(path)
+
+        return io.BytesIO(image.read()), None # None is the "label" - which is unknown.
+
+    def __len__(self):
+        return len(self.files)
+
+    def _filename(self, index, basename=False, absolute=False):
+        filename = self.files[index]
+        if basename:
+            filename = os.path.basename(filename)
+        elif not absolute:
+            filename = os.path.relpath(filename, self.root)
+        return filename
+
+    def lower(self): # Hack to avoid lower casting issue in timm.data.dataset_factory pylint: disable=C0116
+        return self
+
+    def startswith(self, argument): # Hack to avoid start swith issue in timm.data.dataset_factory pylint: disable=W0613, C0116
+        return False
+
+    def __del__(self):
+        for obj in self.tar_obj.values():
+            obj.close()
+
+    def __getstate__(self):
+        state = dict(self.__dict__)
+        state['tar_obj'] = {}
+
+        return state
+
+
 class ParserSequenceNetPredict(Parser):
     def __init__(self, files: np.ndarray):
         super().__init__()
@@ -218,7 +292,7 @@ class ParserSequenceNetPredict(Parser):
     def lower(self): # Hack to avoid lower casting issue in timm.data.dataset_factory pylint: disable=C0116
         return self
 
-    def startswith(self, argument): # Hack to avoid start swith issue in timm.data.dataset_factory pylint: disable=W0613, R0201, C0116
+    def startswith(self, argument): # Hack to avoid start swith issue in timm.data.dataset_factory pylint: disable=W0613, C0116
         return False
 
 
@@ -755,6 +829,19 @@ def locate_data_tarball(
     return {'cells': cells, 'root_labels': '', 'root_images': ''}
 
 
+def locate_predict_data_tarball(
+        tar_names: List[str],
+        cells_subset: Union[List[str], None] = None,
+        ) -> Dict[str, List[str]]:
+    cells = sorted(set(os.path.dirname(x) for x in tar_names))
+
+    if cells_subset is not None:
+        if not set(cells_subset).issubset(cells):
+            raise ValueError(f'requested cells {cells_subset}, but only {cells} available')
+
+    return {'cells': cells}
+
+
 def setup_tarball_train_eval_parsers(
         data_info: Dict[str, Any],
         evalset: str,
@@ -823,6 +910,26 @@ def setup_tarball_test_parser(
         )
 
     return parser_test
+
+
+def setup_tarball_predict_parser(
+        data_info: dict,
+        tarball: Union[str, os.PathLike],
+        tar_names: List[Union[str, os.PathLike]],
+        filetypes: Union[str, Tuple[str]] = ('jpg', 'jpeg', 'png'),
+        ):
+    files = prepare_fnames_tarball(
+        cells=data_info['cells'],
+        tar_names=tar_names,
+        filetypes=filetypes,
+        )
+
+    parser_predict = ParserTarPredict(
+        files=files,
+        tar=tarball,
+        )
+
+    return parser_predict
 
 
 def setup_tarball_parser(
@@ -898,8 +1005,10 @@ def setup_tarball_parser(
         tar_names = tar.getnames() # names of images in tar
 
     if split == 'predict':
-        raise NotImplementedError('tarball image structure does not yet support predict')
-        # data_info.update(_locate_predict_data(data_dir, dataset, dataset_cells))
+        data_info.update(locate_predict_data_tarball(
+            tar_names=tar_names,
+            cells_subset=dataset_cells,
+            ))
     else: # split is either train or test here
         data_info.update(locate_data_tarball(
             data_dir=data_dir,
@@ -943,7 +1052,10 @@ def setup_tarball_parser(
             verbose=verbose,
             )
     elif purpose == 'predict':
-        raise NotImplementedError('tarball image structure does not yet support predict')
-        # parser = _setup_sqnet_predict_parser(data_info)
+        parser = setup_tarball_predict_parser(
+            data_info=data_info,
+            tarball=tarball,
+            tar_names=tar_names,
+            )
 
     return parser, parser_eval, data_info['clean_pred'], num_classes

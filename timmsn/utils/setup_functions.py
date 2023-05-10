@@ -228,7 +228,7 @@ def prepare_fnames(cells: list, root_images: str, filetypes: str or tuple = None
         The directory containing all the image folders. Images can be any
         standard type (.png, .jpg, etc.).
     filetypes : str or tuple, optional
-        On optional option to filter files from a folder. Only file types
+        An optional option to filter files from a folder. Only file types
         matching those specified by `filetypes` are kept. The default is None.
 
     Returns
@@ -269,6 +269,45 @@ def prepare_fnames(cells: list, root_images: str, filetypes: str or tuple = None
 
     # Below check should be redundant... maybe remove it
     assert len(set(image_files_array)) == len(image_files_array)
+
+     # The recast is for memory, important for pickling in multithreading
+    return np.array(image_files_array, dtype=object)
+
+
+def prepare_fnames_tarball(
+        cells: List[Tuple[Union[str, os.PathLike], str]],
+        tar_names: List[Union[str, os.PathLike]],
+        filetypes: Union[str, Tuple[str, str]] = None,
+        ) -> np.ndarray:
+    cells = cells.copy()
+
+    assert isinstance(cells, (list, tuple))
+    assert len(set(cells)) == len(cells)
+
+    for i, element in enumerate(cells):
+        if isinstance(element, tuple):
+            assert len(element) == 2
+            cells[i] = element[1]
+        else:
+            assert isinstance(element, str)
+
+    cells = set(cells)
+    filetypes = None if filetypes is None else set(filetypes)
+    image_files = []
+
+    for file in tar_names:
+        cell_name, fname = os.path.split(file)
+
+        if cell_name not in cells:
+            continue
+
+        if filetypes is not None:
+            if fname.split('.')[-1] not in filetypes:
+                continue
+
+        image_files.append(file)
+
+    image_files_array = np.array(image_files)
 
      # The recast is for memory, important for pickling in multithreading
     return np.array(image_files_array, dtype=object)
