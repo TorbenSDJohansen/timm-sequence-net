@@ -76,13 +76,19 @@ def initial_log(
             )
         montage = montage_maker.build_simple_montage((2, 10))
         cv2.imwrite(os.path.join(output_dir, 'montage.jpg'), montage) # pylint: disable=E1101
+    else:
+        montage = None
 
     if log_wandb:
-        wandb.log({
+        info = {
             'train-batch': wandb.Image(images_train_batch),
-            'eval-batch': wandb.Image(images_eval_batch),
-            'montage': wandb.Image(montage),
-            })
+            'eval-batch': wandb.Image(images_eval_batch)
+            }
+
+        if montage is not None:
+            info['montage'] = montage
+
+        wandb.log(info)
 
 
 def update_summary(epoch, metrics, filename, write_header=False, log_wandb=False):
