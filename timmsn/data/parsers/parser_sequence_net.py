@@ -839,6 +839,8 @@ def locate_predict_data_tarball(
         if not set(cells_subset).issubset(cells):
             raise ValueError(f'requested cells {cells_subset}, but only {cells} available')
 
+        cells = cells_subset
+
     return {'cells': cells}
 
 
