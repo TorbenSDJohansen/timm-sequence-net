@@ -17,6 +17,10 @@ from .charseq import (
     CharSeqSepFormatter,
     CharSeqSepSubsetFormatter,
     )
+from .classification import (
+    construct_classification_map,
+    ClassificationFormatter,
+    )
 
 from .factory import create_formatter
 from .registry import (
