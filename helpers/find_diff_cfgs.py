@@ -15,7 +15,7 @@ import pandas as pd
 def parse_args():
     parser = argparse.ArgumentParser()
 
-    parser.add_argument('files', type=str, nargs='+')
+    parser.add_argument('--files', type=str, nargs='+')
     parser.add_argument('--fn-comparison', type=str, default=None, help='If specified, name of .csv comparison')
 
     args = parser.parse_args()
@@ -34,6 +34,11 @@ def create_colnames(arg_files, current_pos=-2):
     colnames = [os.path.sep.join(x.split(os.path.sep)[current_pos:-1]) for x in arg_files]
 
     if not len(colnames) == len(set(colnames)):
+        # Give up to avoid long/infinite recursion on almost identical names
+        if current_pos < -5:
+            # In those cases add also the filename
+            return [os.path.sep.join(x.split(os.path.sep)[current_pos:]) for x in arg_files]
+
         return create_colnames(arg_files, current_pos=current_pos - 1)
 
     return colnames
@@ -59,7 +64,9 @@ def main():
 
     args = pd.DataFrame(args).T
 
-    assert len(arg_files) == len(set(arg_files)), 'same arg file specified multiple times'
+    if len(arg_files) != len(set(arg_files)):
+        raise ValueError('same arg file specified multiple times: {arg_files}')
+
     colnames = create_colnames(arg_files)
 
     args.columns = colnames
@@ -72,10 +79,14 @@ def main():
         args['diff'] = args['diff'] | new_mask
 
     diff = args[args['diff']].drop(columns='diff').sort_index()
-    print(diff)
+
+    # Rows "experiment" and "output" not informative as already in column names
+    diff = diff[~diff.index.isin(['experiment', 'output'])]
 
     if fn_comparison is not None:
         diff.to_csv(fn_comparison, index=False)
+    else:
+        print(diff)
 
 
 if __name__ == '__main__':
