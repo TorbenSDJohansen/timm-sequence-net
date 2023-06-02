@@ -355,6 +355,8 @@ def construct_parser(): # pylint: disable=R0915
     parser.add_argument('--tl-from-input-size', type=int, nargs='+', default=None,
                         help='When using --initial-checkpoint and TL to other image size with ViT-style model, pass original input size to allow proper resizing of positional embedding.')
 
+    parser.add_argument('--read-from-tar', action='store_true', default=False)
+
     # TODO filetypes (perhaps see BYU projects, might be something there to grab)
 
     return config_parser, parser

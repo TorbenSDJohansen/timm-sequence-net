@@ -3,21 +3,31 @@
 @author: sa-tsdj
 
 SequenceNet-like parser to prepare data.
+
 """
 
 
+import io
 import os
-import types
 import shutil
+import tarfile
+import types
 
-from typing import List, Union, Tuple
+from typing import Any, Dict, List, Union, Tuple
 
 import numpy as np
+
+from torch.utils.data import get_worker_info
 
 from timm.data.parsers.parser import Parser
 
 from timmsn.data.formatters import create_formatter, list_formatters
-from timmsn.utils import prepare_labels, prepare_fnames
+from timmsn.utils import (
+    prepare_labels,
+    prepare_labels_tarball,
+    prepare_fnames,
+    prepare_fnames_tarball,
+    )
 
 try:
     from sklearn.model_selection import train_test_split
@@ -30,10 +40,17 @@ except ImportError:
     bdatasets = None
 
 
-def split_sample(labels: np.ndarray, val_size: Union[int, float], seed: int = 1) -> tuple:
-    ''' Split based on integer or float. '''
+def split_sample(
+        labels: np.ndarray,
+        val_size: Union[int, float],
+        seed: int = 1,
+        ) -> Tuple[np.ndarray, np.ndarray]:
+    ''' Split based on integer or float.
+    '''
+
     if isinstance(val_size, float) and val_size == 0.0:
         return labels, None
+
     if isinstance(val_size, float) and val_size == 1.0:
         return None, labels
 
@@ -64,7 +81,7 @@ class ParserSequenceNet(Parser):
     def lower(self): # Hack to avoid lower casting issue in timm.data.dataset_factory pylint: disable=C0116
         return self
 
-    def startswith(self, argument): # Hack to avoid start swith issue in timm.data.dataset_factory pylint: disable=W0613, R0201, C0116
+    def startswith(self, argument): # Hack to avoid start swith issue in timm.data.dataset_factory pylint: disable=W0613, C0116
         return False
 
     @staticmethod
@@ -108,6 +125,150 @@ class ParserSequenceNet(Parser):
         return cls(labels_1), cls(labels_2)
 
 
+class ParserTar(ParserSequenceNet):
+    ''' Inspired by https://github.com/jotaf98/simple-tar-dataset
+    '''
+    def __init__(
+            self,
+            samples: np.ndarray,
+            tar: Union[str, os.PathLike], # or ParserTar
+            nb_dropped: int = None,
+            ):
+        super().__init__(samples, nb_dropped)
+
+        if not isinstance(tar, ParserTar):
+            worker = get_worker_info()
+            worker = worker.id if worker else None
+
+            self.tar_obj = {worker: tarfile.open(tar, 'r')}
+            self.tar = tar
+
+            members = sorted(self.tar_obj[worker].getmembers(), key=lambda m: m.name)
+            self.members_by_name = {m.name: m for m in members}
+        else:
+            self.members_by_name = tar.members_by_name
+            self.tar = tar.archive
+            self.tar_obj = {}
+
+    def get_file(self, name):
+        worker = get_worker_info()
+        worker = worker.id if worker else None
+
+        if worker not in self.tar_obj:
+            self.tar_obj[worker] = tarfile.open(self.tar)
+
+        return self.tar_obj[worker].extractfile(self.members_by_name[name])
+
+    def __getitem__(self, index):
+        path, target = self.samples[index]
+        image = self.get_file(path)
+
+        return io.BytesIO(image.read()), target
+
+    def __del__(self):
+        for obj in self.tar_obj.values():
+            obj.close()
+
+    def __getstate__(self):
+        state = dict(self.__dict__)
+        state['tar_obj'] = {}
+
+        return state
+
+    @classmethod
+    def constructor(
+            cls,
+            labels_raw: np.ndarray,
+            transform_to_label: types.FunctionType,
+            tar: Union[str, os.PathLike], # or ParserTar
+            verbose: int = 0,
+            split: Union[int, float] = 0.,
+        ):
+        if isinstance(split, float) and split == 1.:
+            raise ValueError('Using entire sample for second split is not allowed.')
+
+        labels, nb_dropped = cls._instantiate_labels(labels_raw, transform_to_label)
+
+        if verbose == 0:
+            print(f'Dropped {nb_dropped} observations due to bad labels.')
+
+        if split == 0:
+            return cls(labels, tar, nb_dropped)
+
+        labels_1, labels_2 = split_sample(labels, split)
+
+        return cls(labels_1, tar), cls(labels_2, tar)
+
+
+class ParserTarPredict(Parser):
+    ''' Inspired by https://github.com/jotaf98/simple-tar-dataset
+    '''
+    def __init__(
+            self,
+            files: np.ndarray,
+            tar: Union[str, os.PathLike], # or ParserTar
+            ):
+        super().__init__()
+
+        self.files = files
+
+        if not isinstance(tar, ParserTarPredict):
+            worker = get_worker_info()
+            worker = worker.id if worker else None
+
+            self.tar_obj = {worker: tarfile.open(tar, 'r')}
+            self.tar = tar
+
+            members = sorted(self.tar_obj[worker].getmembers(), key=lambda m: m.name)
+            self.members_by_name = {m.name: m for m in members}
+        else:
+            self.members_by_name = tar.members_by_name
+            self.tar = tar.archive
+            self.tar_obj = {}
+
+    def get_file(self, name):
+        worker = get_worker_info()
+        worker = worker.id if worker else None
+
+        if worker not in self.tar_obj:
+            self.tar_obj[worker] = tarfile.open(self.tar)
+
+        return self.tar_obj[worker].extractfile(self.members_by_name[name])
+
+    def __getitem__(self, index):
+        path = self.files[index]
+        image = self.get_file(path)
+
+        return io.BytesIO(image.read()), None # None is the "label" - which is unknown.
+
+    def __len__(self):
+        return len(self.files)
+
+    def _filename(self, index, basename=False, absolute=False):
+        filename = self.files[index]
+        if basename:
+            filename = os.path.basename(filename)
+        elif not absolute:
+            filename = os.path.relpath(filename, self.root)
+        return filename
+
+    def lower(self): # Hack to avoid lower casting issue in timm.data.dataset_factory pylint: disable=C0116
+        return self
+
+    def startswith(self, argument): # Hack to avoid start swith issue in timm.data.dataset_factory pylint: disable=W0613, C0116
+        return False
+
+    def __del__(self):
+        for obj in self.tar_obj.values():
+            obj.close()
+
+    def __getstate__(self):
+        state = dict(self.__dict__)
+        state['tar_obj'] = {}
+
+        return state
+
+
 class ParserSequenceNetPredict(Parser):
     def __init__(self, files: np.ndarray):
         super().__init__()
@@ -131,7 +292,7 @@ class ParserSequenceNetPredict(Parser):
     def lower(self): # Hack to avoid lower casting issue in timm.data.dataset_factory pylint: disable=C0116
         return self
 
-    def startswith(self, argument): # Hack to avoid start swith issue in timm.data.dataset_factory pylint: disable=W0613, R0201, C0116
+    def startswith(self, argument): # Hack to avoid start swith issue in timm.data.dataset_factory pylint: disable=W0613, C0116
         return False
 
 
@@ -209,7 +370,7 @@ def _setup_sqnet_train_eval_parsers(
             split=float(evalset[12:]),
             )
     else:
-        raise Exception
+        raise ValueError(f'evalset must be "test" or "train-split-X", got {evalset}')
 
     return parser_train, parser_eval
 
@@ -617,5 +778,286 @@ def setup_bdatasets_parser(
         parser = _setup_sqnet_test_parser(data_info_test, verbose)
     elif purpose == 'predict':
         parser = _setup_sqnet_predict_parser(data_info)
+
+    return parser, parser_eval, data_info['clean_pred'], num_classes
+
+
+def locate_data_tarball(
+        data_dir: Union[str, os.PathLike],
+        split: str,
+        dataset: str,
+        structure: str,
+        tar_names: List[str],
+        cells_subset: Union[List[str], None] = None,
+        labels_subdir: Union[str, List[str]] = '',
+        ) -> Dict[str, str]:
+    if not isinstance(dataset, str):
+        raise ValueError(f'dataset must be str, god {dataset}')
+
+    if isinstance(labels_subdir, list):
+        if len(labels_subdir) != 1:
+            raise ValueError('cannot specify multiple labels_subdir, as dataset is str')
+
+        labels_subdir = labels_subdir[0]
+
+    if structure == 'separate':
+        root_labels = os.path.join(data_dir, dataset, 'labels', labels_subdir, split)
+    elif structure == 'nested':
+        _subdir = 'test' if split == 'test' else ''
+        root_labels = os.path.join(data_dir, dataset, 'labels', labels_subdir, _subdir)
+    else:
+        raise ValueError(f'dataset structure {structure} not supported')
+
+    cells_labels = sorted([os.path.splitext(x)[0] for x in os.listdir(root_labels)])
+    cells_images = set(os.path.dirname(x) for x in tar_names) - set([''])
+
+    if cells_subset is not None:
+        cells_subset = set(cells_subset)
+
+        if not cells_subset.issubset(set(cells_labels)):
+            raise ValueError(f'requested "{cells_subset}", but only "{cells_labels}" available (for labels)')
+
+        # cells = cells_subset not used to ensure same sorting regardless
+        # of order of args for --dataset-cells
+        cells_labels = [x for x in cells_labels if x in cells_subset]
+
+    if not set(cells_labels).issubset(cells_images):
+        raise ValueError(f'requested "{cells_subset}", but only "{cells_images}" available (for images)')
+
+    cells = [(os.path.join(root_labels, x), x) for x in cells_labels]
+
+    return {'cells': cells, 'root_labels': '', 'root_images': ''}
+
+
+def locate_predict_data_tarball(
+        tar_names: List[str],
+        cells_subset: Union[List[str], None] = None,
+        ) -> Dict[str, List[str]]:
+    cells = sorted(set(os.path.dirname(x) for x in tar_names))
+
+    if cells_subset is not None:
+        if not set(cells_subset).issubset(cells):
+            raise ValueError(f'requested cells {cells_subset}, but only {cells} available')
+
+        cells = cells_subset
+
+    return {'cells': cells}
+
+
+def setup_tarball_train_eval_parsers(
+        data_info: Dict[str, Any],
+        evalset: str,
+        tarball: Union[str, os.PathLike],
+        tar_names: List[Union[str, os.PathLike]],
+        verbose: int = 0,
+        data_info_test: Union[str, None] = None,
+        ):
+    labels_raw_train = prepare_labels_tarball(
+        cells=data_info['cells'],
+        tar_fnames_set=set(tar_names),
+        )
+
+    if evalset == 'test':
+        if data_info_test is None:
+            raise ValueError('Must specify data_info_test if evalset is test')
+
+        if verbose == 0:
+            print('Using test set for evaluation during training.')
+
+        parser_train = ParserTar.constructor(
+            labels_raw=labels_raw_train,
+            transform_to_label=data_info['transform_label'],
+            tar=tarball,
+            verbose=verbose,
+            )
+        parser_eval = setup_tarball_test_parser(
+            data_info=data_info_test,
+            tarball=tarball,
+            tar_names=tar_names,
+            verbose=verbose,
+            )
+    elif evalset.startswith('train-split-'):
+        if verbose == 0:
+            print('Using a training split for evaluation during training.')
+
+        parser_train, parser_eval = ParserTar.constructor(
+            labels_raw=labels_raw_train,
+            transform_to_label=data_info['transform_label'],
+            tar=tarball,
+            verbose=verbose,
+            split=float(evalset[12:]),
+            )
+    else:
+        raise ValueError(f'evalset must be "test" or "train-split-X", got {evalset}')
+
+    return parser_train, parser_eval
+
+
+def setup_tarball_test_parser(
+        data_info: Dict[str, Any],
+        tarball: Union[str, os.PathLike],
+        tar_names: List[Union[str, os.PathLike]],
+        verbose: int = 0,
+        ):
+    labels_raw_test = prepare_labels_tarball(
+        cells=data_info['cells'],
+        tar_fnames_set=set(tar_names),
+        )
+
+    parser_test = ParserTar.constructor(
+        labels_raw=labels_raw_test,
+        transform_to_label=data_info['transform_label'],
+        tar=tarball,
+        verbose=verbose,
+        )
+
+    return parser_test
+
+
+def setup_tarball_predict_parser(
+        data_info: dict,
+        tarball: Union[str, os.PathLike],
+        tar_names: List[Union[str, os.PathLike]],
+        filetypes: Union[str, Tuple[str]] = ('jpg', 'jpeg', 'png'),
+        ):
+    files = prepare_fnames_tarball(
+        cells=data_info['cells'],
+        tar_names=tar_names,
+        filetypes=filetypes,
+        )
+
+    parser_predict = ParserTarPredict(
+        files=files,
+        tar=tarball,
+        )
+
+    return parser_predict
+
+
+def setup_tarball_parser(
+        purpose: str,
+        dataset: Union[str, List[str]],
+        data_dir: str,
+        formatter_name: str,
+        evalset: str = 'test',
+        dataset_structure: str = 'separate',
+        num_classes: Union[List[int], None] = None,
+        split: Union[str, None] = None,
+        verbose: int = 0,
+        formatter_kwargs: Union[List[str], None] = None,
+        dataset_cells: Union[List[str], None] = None,
+        dataset_cells_eval: Union[List[str], None] = None,
+        labels_subdir: Union[str, List[str]] = '',
+        ):
+    """
+    Set up sqnet-style parser(s) - two in the case of training, where an eval
+    parser is also returned, where images are stored in one/multiple tarball(s)
+
+    Also set up formatter. Further, if num_classes not specified, use formatter
+    default.
+
+    """
+    split = purpose if split is None else split
+
+    if not {purpose, split}.issubset({'train', 'test', 'predict'}):
+        raise ValueError('purpose and split must be train, test, or predict, go {purpose} and {split}')
+
+    if purpose != 'predict' and split == 'predict':
+        raise ValueError(f'cannot use predict dataset without labels to {purpose}')
+
+    if formatter_name is None:
+        raise ValueError('must specify which formatter to use, got formatter_name of None')
+
+    if isinstance(dataset, list):
+        if not len(dataset) == 1:
+            raise ValueError(f'tarball image structure does not yet support multiple datasets {dataset}')
+
+        dataset = dataset[0]
+
+    if not isinstance(dataset, str):
+        raise ValueError(f'dataset must be str or one-element list with a str, got {dataset}')
+
+    if verbose == 0:
+        print(f'Setting up `SeqNet-style` tarball dataset(s) "{dataset}" from "{data_dir}". Split: "{split}".')
+
+    data_info = {}
+
+    data_info['transform_label'], data_info['clean_pred'], _num_classes = _setup_formatter(
+        formatter_name=formatter_name,
+        formatter_kwargs=formatter_kwargs,
+        verbose=verbose,
+        )
+
+    if num_classes is None:
+        num_classes = _num_classes
+        if verbose == 0:
+            print(f'`--num-classes` not specified. Using formatter default: {_num_classes}')
+
+    dataset_cells_eval = _check_dataset_cells(
+        purpose=purpose,
+        dataset=dataset,
+        dataset_cells=dataset_cells,
+        dataset_cells_eval=dataset_cells_eval,
+        verbose=verbose,
+        )
+
+    tarball = os.path.join(data_dir, dataset, 'minipics.tar')
+
+    with tarfile.open(tarball, 'r') as tar:
+        tar_names = tar.getnames() # names of images in tar
+
+    if split == 'predict':
+        data_info.update(locate_predict_data_tarball(
+            tar_names=tar_names,
+            cells_subset=dataset_cells,
+            ))
+    else: # split is either train or test here
+        data_info.update(locate_data_tarball(
+            data_dir=data_dir,
+            split=split,
+            dataset=dataset,
+            structure=dataset_structure,
+            tar_names=tar_names,
+            cells_subset=dataset_cells,
+            labels_subdir=labels_subdir,
+            ))
+
+    parser_eval = None
+
+    if purpose == 'train':
+        data_info_test = data_info.copy()
+
+        if evalset == 'test':
+            data_info_test.update(locate_data_tarball(
+                data_dir=data_dir,
+                split='test',
+                dataset=dataset,
+                structure=dataset_structure,
+                tar_names=tar_names,
+                cells_subset=dataset_cells_eval,
+                labels_subdir=labels_subdir,
+                ))
+
+        parser, parser_eval = setup_tarball_train_eval_parsers(
+            data_info=data_info,
+            evalset=evalset,
+            tarball=tarball,
+            tar_names=tar_names,
+            verbose=verbose,
+            data_info_test=data_info_test,
+            )
+    elif purpose == 'test':
+        parser = setup_tarball_test_parser(
+            data_info=data_info,
+            tarball=tarball,
+            tar_names=tar_names,
+            verbose=verbose,
+            )
+    elif purpose == 'predict':
+        parser = setup_tarball_predict_parser(
+            data_info=data_info,
+            tarball=tarball,
+            tar_names=tar_names,
+            )
 
     return parser, parser_eval, data_info['clean_pred'], num_classes

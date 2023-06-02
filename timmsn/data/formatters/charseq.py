@@ -4,6 +4,7 @@
 
 Formatter on space of letters and numbers, subsets of these, and some generali-
 zations.
+
 """
 
 
@@ -54,7 +55,7 @@ def format_seq(
         format_chunk: Callable,
         clean_chunk: Callable,
         ) -> np.ndarray:
-    if len(raw_seq) > max_seq_len: # FIXME if max_seq_len is low and raw_seq is 0=Mangler this will fail but should not
+    if len(raw_seq) > max_seq_len:
         raise ValueError(f'Input seq. longer than max. seq. len.: {len(raw_seq)} > {max_seq_len}')
 
     if sep_value is None:
@@ -88,7 +89,7 @@ def format_seq(
         )
 
     if raw_seq not in {clean, invalid_pred_value}:
-        raise Exception(raw_seq, seq, label, clean)
+        raise ValueError(raw_seq, seq, label, clean)
 
     return label.astype('float') # length `max_seq_len + 2`
 
@@ -149,7 +150,7 @@ def clean_seq(
         transformed_clean = transformed_clean[:np.argmax(transformed_clean == EOS_IDX)]
 
         if clean != invalid_pred_value and not all(mod_pred.astype('float') == transformed_clean):
-            raise Exception(raw_pred, mod_pred, clean, transformed_clean)
+            raise ValueError(raw_pred, mod_pred, clean, transformed_clean)
 
     return clean
 
@@ -242,11 +243,17 @@ class CharSeqFormatter:
         if raw_input is None:
             return None
 
+        if isinstance(raw_input, int):
+            raw_input = str(raw_input)
+
         if not isinstance(raw_input, str):
             raise TypeError(
-                f'Raw input must be string or None, received input {raw_input}' +
+                f'Raw input must be string, int, or None, received input {raw_input}' +
                 f' of type {type(raw_input)}.'
                 )
+
+        if raw_input in self.allowed_empty:
+            raw_input = '' # internally always handle empty as ''
 
         return raw_input
 
@@ -282,7 +289,12 @@ class CharSeqFormatter:
         return self.format_seq(seq)
 
     def clean_pred(self, raw_pred: np.ndarray, assert_consistency: bool = True) -> Union[str, None]: # input: array of non-negative ints
-        return self.clean_seq(raw_pred, assert_consistency=assert_consistency)
+        clean = self.clean_seq(raw_pred, assert_consistency=assert_consistency)
+
+        if clean == '':
+            clean = self.empty_value # cast empty to desired value
+
+        return clean
 
 
 class CharSeqSepFormatter(CharSeqFormatter):
@@ -329,14 +341,10 @@ class CharSeqSepFormatter(CharSeqFormatter):
         return seq
 
     def sanitize(self, raw_input) -> Union[None, str]:
+        raw_input = super().sanitize(raw_input)
+
         if raw_input is None:
             return None
-
-        if not isinstance(raw_input, str):
-            raise TypeError(
-                f'Raw input must be string or None, received input {raw_input}' +
-                f' of type {type(raw_input)}.'
-                )
 
         return self.cast_seps(raw_input).strip(self.sep_value)
 
@@ -356,16 +364,26 @@ class CharSeqSepSubsetFormatter(CharSeqSepFormatter):
         return seq
 
     def sanitize(self, raw_input) -> Union[None, str]:
+        raw_input = super().sanitize(raw_input)
+
         if raw_input is None:
             return None
 
-        if not isinstance(raw_input, str):
-            raise TypeError(
-                f'Raw input must be string or None, received input {raw_input}' +
-                f' of type {type(raw_input)}.'
-                )
+        return self.grab_subseq(raw_input)
 
-        seq = self.cast_seps(raw_input).strip(self.sep_value)
-        seq = self.grab_subseq(seq)
 
-        return seq
+@register_formatter
+def alphanum_2() -> CharSeqFormatter:
+    map_char_idx, map_idx_char = construct_base_char_idx_map()
+
+    formatter = CharSeqFormatter(
+        max_seq_len=2, # this is before BOS and EOS tokens added
+        map_char_idx=map_char_idx,
+        map_idx_char=map_idx_char,
+        allowed_empty={'', '0=Mangler'},
+        empty_value='',
+        unk_value='?',
+        invalid_pred_value='InvalidPred',
+        )
+
+    return formatter
