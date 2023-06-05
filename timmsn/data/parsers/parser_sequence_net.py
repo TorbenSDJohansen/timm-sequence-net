@@ -296,7 +296,7 @@ class ParserSequenceNetPredict(Parser):
         return False
 
 
-def _setup_formatter(
+def setup_formatter(
         formatter_name: str,
         formatter_kwargs: Union[List[str], None],
         verbose: int,
@@ -573,7 +573,7 @@ def setup_sqnet_parser(
 
     data_info = {}
 
-    data_info['transform_label'], data_info['clean_pred'], _num_classes = _setup_formatter(
+    data_info['transform_label'], data_info['clean_pred'], _num_classes = setup_formatter(
         formatter_name=formatter_name,
         formatter_kwargs=formatter_kwargs,
         verbose=verbose,
@@ -648,7 +648,7 @@ def setup_sqnet_parser_predict_folders(
         verbose: int = 0,
         formatter_kwargs: Union[List[str], None] = None,
         ):
-    _, clean_pred, _num_classes = _setup_formatter(
+    _, clean_pred, _num_classes = setup_formatter(
         formatter_name=formatter_name,
         formatter_kwargs=formatter_kwargs,
         verbose=verbose,
@@ -982,7 +982,7 @@ def setup_tarball_parser(
 
     data_info = {}
 
-    data_info['transform_label'], data_info['clean_pred'], _num_classes = _setup_formatter(
+    data_info['transform_label'], data_info['clean_pred'], _num_classes = setup_formatter(
         formatter_name=formatter_name,
         formatter_kwargs=formatter_kwargs,
         verbose=verbose,
