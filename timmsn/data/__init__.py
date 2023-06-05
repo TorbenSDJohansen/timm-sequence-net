@@ -7,3 +7,4 @@
 from .loader import create_loader
 from .transforms import Resize, ResizePad
 from .mixup import Mixup, FastCollateMixup
+from .synth_dataset import SynthDataset
