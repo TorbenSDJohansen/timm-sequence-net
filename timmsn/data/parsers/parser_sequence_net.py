@@ -960,7 +960,7 @@ def setup_tarball_parser(
     split = purpose if split is None else split
 
     if not {purpose, split}.issubset({'train', 'test', 'predict'}):
-        raise ValueError('purpose and split must be train, test, or predict, go {purpose} and {split}')
+        raise ValueError('purpose and split must be train, test, or predict, got {purpose} and {split}')
 
     if purpose != 'predict' and split == 'predict':
         raise ValueError(f'cannot use predict dataset without labels to {purpose}')
