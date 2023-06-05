@@ -41,11 +41,13 @@ from timmsn.utils import (
     DecoderFactory,
     )
 from timmsn.models import create_model_v2
-from timmsn.data import create_loader
+from timmsn.data import create_loader, SynthDataset
 from timmsn.data.parsers import (
     setup_sqnet_parser,
     setup_tarball_parser,
     setup_bdatasets_parser,
+    setup_synthetic_parser,
+    SynthParser,
     )
 from timmsn.data.formatters.constants import PAD_IDX, BOS_IDX, EOS_IDX
 
@@ -107,7 +109,14 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
             formatter_kwargs=args.formatter_kwargs,
             )
     elif args.formatter is not None:
-        setup_fn = setup_tarball_parser if args.read_from_tar else setup_sqnet_parser
+        setup_fn = None
+
+        if args.dataset == 'synthetic':
+            setup_fn = setup_synthetic_parser
+        elif args.read_from_tar:
+            setup_fn = setup_tarball_parser
+        else:
+            setup_fn = setup_sqnet_parser
 
         parser_eval, _, clean_pred, num_classes = setup_fn(
             purpose='test',
@@ -188,9 +197,12 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     if args.num_gpu > 1:
         model = torch.nn.DataParallel(model, device_ids=list(range(args.num_gpu)))
 
-    dataset = create_dataset(
-        root=args.data_dir, name=parser_eval or args.dataset, split=args.val_split,
-        load_bytes=args.tf_preprocessing, class_map=args.class_map)
+    if isinstance(parser_eval, SynthParser):
+        dataset = SynthDataset(parser_eval)
+    else:
+        dataset = create_dataset(
+            root=args.data_dir, name=parser_eval or args.dataset, split=args.val_split,
+            load_bytes=args.tf_preprocessing, class_map=args.class_map)
 
     crop_pct = 1.0 if test_time_pool else data_config['crop_pct']
     loader = create_loader(

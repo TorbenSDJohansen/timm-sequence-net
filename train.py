@@ -58,11 +58,13 @@ from timmsn.utils import (
     CheckpointSaver,
     )
 from timmsn.models import create_model_v2
-from timmsn.data import create_loader, Mixup, FastCollateMixup
+from timmsn.data import create_loader, Mixup, FastCollateMixup, SynthDataset
 from timmsn.data.parsers import (
     setup_sqnet_parser,
     setup_bdatasets_parser,
     setup_tarball_parser,
+    setup_synthetic_parser,
+    SynthParser,
     )
 from timmsn.data.formatters.constants import PAD_IDX
 
@@ -109,7 +111,14 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
             formatter_kwargs=args.formatter_kwargs,
             )
     elif args.formatter is not None:
-        setup_fn = setup_tarball_parser if args.read_from_tar else setup_sqnet_parser
+        setup_fn = None
+
+        if args.dataset == 'synthetic':
+            setup_fn = setup_synthetic_parser
+        elif args.read_from_tar:
+            setup_fn = setup_tarball_parser
+        else:
+            setup_fn = setup_sqnet_parser
 
         parser_train, parser_eval, clean_pred, num_classes = setup_fn(
             purpose='train',
@@ -285,14 +294,18 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         _logger.info('Scheduled epochs: {} ({}-{})'.format(num_epochs - start_epoch, start_epoch, num_epochs - 1)) # pylint: disable=W1202
 
     # create the train and eval datasets
-    dataset_train = create_dataset(
-        parser_train or args.dataset,
-        root=args.data_dir, split=args.train_split, is_training=True,
-        batch_size=args.batch_size, repeats=args.epoch_repeats)
-    dataset_eval = create_dataset(
-        parser_eval or args.dataset,
-        root=args.data_dir, split=args.val_split, is_training=False,
-        batch_size=args.batch_size)
+    if isinstance(parser_train, SynthParser):
+        dataset_train = SynthDataset(parser_train)
+        dataset_eval = SynthDataset(parser_eval)
+    else:
+        dataset_train = create_dataset(
+            parser_train or args.dataset,
+            root=args.data_dir, split=args.train_split, is_training=True,
+            batch_size=args.batch_size, repeats=args.epoch_repeats)
+        dataset_eval = create_dataset(
+            parser_eval or args.dataset,
+            root=args.data_dir, split=args.val_split, is_training=False,
+            batch_size=args.batch_size)
 
     # setup mixup / cutmix
     collate_fn = None
@@ -455,6 +468,8 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         if args.read_from_tar:
             _logger.warning('montage from --initial-log will not be created as '
                             '--read-from-tar specified')
+
+        # FIXME if synthetic dataset, cannot log 
 
         initial_log(
             args, output_dir, loader_train, loader_eval, clean_pred,

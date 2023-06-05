@@ -242,7 +242,7 @@ class SynthDataset(data.Dataset):
             range_height = max(1, range_height)
 
             if self._num_warnings_raised < self._max_num_report_warning:
-                _logger.warn(f'Image size {self.image_size} too small for text {label}')
+                _logger.warning(f'Image size {self.image_size} too small for text {label}')
                 self._num_warnings_raised += 1
 
         pos_width = random.randint(0, range_width)
