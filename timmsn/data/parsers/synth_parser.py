@@ -5,8 +5,8 @@
 """
 
 
-import string
 import random
+import string
 
 from typing import Callable, List, Tuple, Union
 
@@ -36,7 +36,9 @@ class SynthParser(Parser):
     def generate_label(self):
         seq_len = random.randint(1, self.max_seq_len)
         seq = ''.join(random.choices(self.alphabet, k=seq_len))
-        seq = seq.strip() # impossible to "read" whitespace before/after seq
+
+        # impossible to "read" whitespace before/after seq and multiple in a row
+        seq = ' '.join(seq.split())
 
         return seq
 
