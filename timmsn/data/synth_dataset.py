@@ -9,6 +9,7 @@ import logging
 import os
 import random
 
+from io import BytesIO
 from typing import List, Tuple, Union
 
 from torch.utils import data
@@ -180,7 +181,10 @@ def get_default_fonts() -> List[Union[str, os.PathLike]]:
 
     for font_path in font_paths_all:
         try:
-            ImageFont.truetype(font_path)
+            with open(font_path, 'rb') as file:
+                bytes_font = BytesIO(file.read())
+
+            ImageFont.truetype(bytes_font)
             font_paths.append(font_path)
         except OSError:
             pass
@@ -224,8 +228,11 @@ class SynthDataset(data.Dataset):
 
         for font_path in self.font_paths:
             for _ in range(10):
+                with open(font_path, 'rb') as file:
+                    bytes_font = BytesIO(file.read())
+
                 size = random.randint(min_size, max_size) # TODO probably just even spacing rather than random..?
-                self.fonts.append(ImageFont.truetype(font_path, size))
+                self.fonts.append(ImageFont.truetype(bytes_font, size))
 
     def init_base_image(self) -> np.ndarray:
         self.base_image = 255 * np.ones((*self.image_size[::-1], 3), dtype=np.uint8)
