@@ -231,7 +231,7 @@ class SynthDataset(data.Dataset):
                 with open(font_path, 'rb') as file:
                     bytes_font = BytesIO(file.read())
 
-                size = random.randint(min_size, max_size) # TODO probably just even spacing rather than random..?
+                size = random.randint(min_size, max_size)
                 self.fonts.append(ImageFont.truetype(bytes_font, size))
 
     def init_base_image(self) -> np.ndarray:
@@ -244,7 +244,6 @@ class SynthDataset(data.Dataset):
         range_height = self.image_size[1] - height
 
         if range_width <= 0 or range_height <= 0: # Non-strict to allow random.randint call
-            # FIXME if size too big and/or label length too long, full text won't be contained within image...
             range_width = max(1, range_width)
             range_height = max(1, range_height)
 
@@ -257,13 +256,23 @@ class SynthDataset(data.Dataset):
 
         return pos_width, pos_height
 
+    def get_color(self) -> Tuple[int, int, int, int]:
+        return (0, 0, 0, 255)
+
     def draw(self, image: Image, label: str):
         draw = ImageDraw.Draw(image)
 
         font = random.choice(self.fonts)
         pos = self.get_pos(draw, label, font)
+        color = self.get_color()
 
-        draw.text(pos, label, fill=(0, 0, 0, 255), font=font)
+        draw.text(pos, label, fill=color, font=font)
+
+    def get_background(self) -> Image:
+        return Image.fromarray(self.base_image)
+
+    def post_draw_transform(self, image: Image) -> Image:
+        return image
 
     def get_image(self, label: str) -> Image:
         if self.base_image is None:
@@ -272,9 +281,9 @@ class SynthDataset(data.Dataset):
         if self.fonts is None:
             self.init_fonts()
 
-        image = Image.fromarray(self.base_image)
-
+        image = self.get_background()
         self.draw(image, label)
+        image = self.post_draw_transform(image)
 
         return image
 
@@ -294,3 +303,85 @@ class SynthDataset(data.Dataset):
 
     def __len__(self) -> int:
         return len(self.parser)
+
+
+class SynthDatasetMosaic(SynthDataset):
+    rotate_range = [-10, 10]
+    min_tile_size = [25, 25]
+
+    # FIXME probably need to re-implement get_pos to ensure not near border,
+    # as otherwise cannot rotate and keep text within boundaries
+
+    def get_color(self, channels: int = 4) -> Tuple[int, ...]:
+        return tuple(random.choices(range(256), k=channels))
+
+    def get_random_one_color(self, size: Tuple[int, int, int]) -> np.ndarray:
+        color = np.array(self.get_color(channels=3))
+
+        return np.ones(size) * color
+
+    def get_random_color_pixels(self, size: Tuple[int, int, int]) -> np.ndarray:
+        return 255 * np.random.random(size)
+
+    def get_mosaic(self, size: Tuple[int, int, int]) -> np.ndarray:
+        randomness = random.random()
+
+        # if size smaller than min_tile_size, do not call self
+        if size[0] <= self.min_tile_size[0] and size[1] <= self.min_tile_size[1]: # TODO consider if AND vs OR call... both makes sense
+            if randomness < 0.5:
+                return self.get_random_one_color(size)
+
+            return self.get_random_color_pixels(size)
+
+        # otherwise split in two by longest axis and treat each half as its own
+        # original image and then concatenate to obtain mosaic
+        cut_ratio = max(min(randomness, 0.9), 0.1)
+        cut_first_axis = size[0] > size[1]
+
+        if cut_first_axis:
+            cut_at = int(cut_ratio * size[0])
+            size_1 = (cut_at, size[1], 3)
+            size_2 = (size[0] - cut_at, size[1], 3)
+        else:
+            cut_at = int(cut_ratio * size[1])
+            size_1 = (size[0], cut_at, 3)
+            size_2 = (size[0], size[1] - cut_at, 3)
+
+        image_1 = self.get_random_background(size_1)
+        image_2 = self.get_random_background(size_2)
+
+        image = np.concatenate([image_1, image_2], axis=1 - cut_first_axis)
+
+        return image
+
+    def get_random_background(self, size: Tuple[int, int, int]) -> np.ndarray:
+        randomness = random.random()
+
+        if randomness < 0.33:
+            image = self.get_random_one_color(size)
+        elif randomness < 0.67:
+            image = self.get_random_color_pixels(size)
+        else:
+            image = self.get_mosaic(size)
+
+        return image
+
+    def get_background(self) -> Image:
+        size = (*self.image_size[::-1], 3)
+
+        image = self.get_random_background(size)
+        image = image.astype(np.uint8)
+
+        return Image.fromarray(image)
+
+    def post_draw_transform(self, image) -> Image:
+        angle = random.randint(*self.rotate_range)
+
+        return image.rotate(angle=angle)
+
+
+def create_synth_dataset(parser: SynthParser, dataset: str) -> SynthDataset:
+    if dataset.endswith('mosaic'):
+        return SynthDatasetMosaic(parser)
+
+    return SynthDataset(parser)

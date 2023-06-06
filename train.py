@@ -58,7 +58,12 @@ from timmsn.utils import (
     CheckpointSaver,
     )
 from timmsn.models import create_model_v2
-from timmsn.data import create_loader, Mixup, FastCollateMixup, SynthDataset
+from timmsn.data import (
+    create_loader, 
+    Mixup, 
+    FastCollateMixup, 
+    create_synth_dataset,
+    )
 from timmsn.data.parsers import (
     setup_sqnet_parser,
     setup_bdatasets_parser,
@@ -113,7 +118,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     elif args.formatter is not None:
         setup_fn = None
 
-        if args.dataset == 'synthetic':
+        if args.dataset.startswith('synthetic'):
             setup_fn = setup_synthetic_parser
         elif args.read_from_tar:
             setup_fn = setup_tarball_parser
@@ -295,8 +300,8 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
     # create the train and eval datasets
     if isinstance(parser_train, SynthParser):
-        dataset_train = SynthDataset(parser_train)
-        dataset_eval = SynthDataset(parser_eval)
+        dataset_train = create_synth_dataset(parser_train, args.dataset)
+        dataset_eval = create_synth_dataset(parser_eval, args.dataset)
     else:
         dataset_train = create_dataset(
             parser_train or args.dataset,
