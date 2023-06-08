@@ -16,6 +16,8 @@ import numpy as np
 from torch import nn, Tensor
 from torch.utils import data
 
+from timmsn.data import SynthDataset
+
 has_imutils = False # pylint: disable=C0103
 try:
     import imutils
@@ -287,14 +289,16 @@ class MontageMakerFromDataset(AbstractMontageMaker):
             targets=targets,
             )
         self.dataset = dataset
-        
-        # FIXME if dataset is SynthDataset, image is **NOT** going to match target or pred.
-        # Potentially raise error if dataset is SynthDataset (or inherit from)
-        # and preds or targets is not None?
+
+        if isinstance(dataset, SynthDataset) and any(
+                x is not None for x in [self.targets, self.preds, self.seq_prob]
+                ):
+            warnings.warn('Creation of montage from SynthDataset will not result in matching images and labels or predictions')
 
     def load_image(self, idx: int) -> np.ndarray:
         image, _ = self.dataset[idx]
-        image = np.array(image)
+        image = np.array(image) / 255.0
+        image = np.transpose(image, (1, 2, 0))
 
         return image
 
