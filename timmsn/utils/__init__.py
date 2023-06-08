@@ -25,6 +25,8 @@ from .results_util import (
     multiple_coverage_acc_plot,
     multiple_certainty_acc_plot,
     MontageMaker,
+    MontageMakerFromFiles,
+    MontageMakerFromDataset,
     )
 from .log_util import initial_log, update_summary, pathhash, wandb_init
 from .masking import create_mask, generate_square_subsequent_mask

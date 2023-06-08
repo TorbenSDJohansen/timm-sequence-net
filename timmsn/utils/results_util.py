@@ -5,14 +5,16 @@
 
 
 import math
+import warnings
 
-from typing import Callable
+from typing import Callable, Tuple
 
 import torch
 
 import numpy as np
 
 from torch import nn, Tensor
+from torch.utils import data
 
 has_imutils = False # pylint: disable=C0103
 try:
@@ -36,17 +38,19 @@ except ImportError:
     pass
 
 
-class MontageMaker():
+class AbstractMontageMaker:
     """
-    Class helps in constructing montages of images with predictions, including
-    the "certainty" (i.e. sequence probability), and optionally the
+    Abstract class for constructing montages of images with predictions,
+    including the "certainty" (i.e., sequence probability), and optionally the
     labels/targets.
+
+    All subclasses must implement the `load_image` method.
 
     Parameters
     ----------
-    files : np.ndarray
-        Shape (n,) of file names of the images, including their full path.
-    im_shape : tuple
+    sample_size : int
+        Sample size, i.e., length of dataset, used to draw indexes to load.
+    im_shape : Tuple[int. int]
         The image shape, importantly this needs to be passed in cv2 format,
         i.e. 2-tuple of elements (width, height). Images are loaded and then
         reshaped to this size.
@@ -62,10 +66,6 @@ class MontageMaker():
         allowed. The default is None, since montages may be made even when
         labels are not available.
 
-    Returns
-    -------
-    None.
-
     """
 
     MIN_H = 40
@@ -73,26 +73,37 @@ class MontageMaker():
 
     def __init__( # pylint: disable=R0913
             self,
-            files: np.ndarray,
-            im_shape: tuple,
+            sample_size: int,
+            im_shape: Tuple[int, int],
             preds: np.ndarray = None,
             seq_prob: np.ndarray = None,
             targets: np.ndarray = None,
-        ):
-        assert has_cv2, 'cannot create montages without cv2 installed'
-        assert has_imutils, 'cannot create montages without imutils installed'
+            ):
+        self.sample_size = sample_size
+        self.im_shape = im_shape
 
-        for arr in (preds, seq_prob, targets):
-            if arr is not None:
-                assert len(arr) == len(files)
-
-        self.files = files
         self.targets = targets
         self.preds = preds
         self.seq_prob = seq_prob
-        self.im_shape = im_shape
 
-    def _prepare_images(self, idxs):
+        self.check_input()
+
+    def check_input(self):
+        if not has_cv2:
+            raise ImportError('cannot create montages without cv2 installed')
+
+        if not has_imutils:
+            raise ImportError('cannot create montages without imutils installed')
+
+        for arr in (self.preds, self.seq_prob, self.targets):
+            if arr is not None:
+                if len(arr) != self.sample_size:
+                    raise ValueError('array with shape {arr.shaoe} does not match sample size {self.sample_size}')
+
+    def load_image(self, idx: int) -> np.ndarray:
+        raise NotImplementedError
+
+    def prepare_images(self, idxs):
         prepared_images = []
 
         for idx in idxs:
@@ -111,7 +122,7 @@ class MontageMaker():
             else:
                 certainty = 'Certainty: not available'
 
-            image = cv2.imread(self.files[idx]) / 255.0 # pylint: disable=E1101
+            image = self.load_image(idx)
             image = cv2.resize(image, self.im_shape) # pylint: disable=E1101
 
             if image.shape[0] < self.MIN_H:
@@ -133,7 +144,7 @@ class MontageMaker():
 
         return prepared_images
 
-    def build_simple_montage(self, shape: tuple) -> np.ndarray:
+    def build_simple_montage(self, shape: Tuple[int, int]) -> np.ndarray:
         """
         Construct a montage of images with predictions, certainties, and, if
         available, labels.
@@ -156,8 +167,8 @@ class MontageMaker():
 
         assert len(shape) == 2
 
-        idxs = np.random.choice(range(len(self.files)), nb_images, False)
-        prepared_images = self._prepare_images(idxs)
+        idxs = np.random.choice(range(self.sample_size), nb_images, False)
+        prepared_images = self.prepare_images(idxs)
 
         montage = imutils.build_montages(
             prepared_images,
@@ -167,7 +178,7 @@ class MontageMaker():
 
         return montage
 
-    def build_correct_incorrect_montage(self, nb_each) -> np.ndarray:
+    def build_correct_incorrect_montage(self, nb_each: int) -> np.ndarray:
         """
         Construct a montage of images with predictions, certainties, and
         labels. The montage will have two columns, the first of which contain
@@ -201,7 +212,7 @@ class MontageMaker():
 
         idxs = [x for t in zip(good_idxs, bad_idxs) for x in t]
 
-        prepared_images = self._prepare_images(idxs)
+        prepared_images = self.prepare_images(idxs)
 
         montage = imutils.build_montages(
             prepared_images,
@@ -210,6 +221,82 @@ class MontageMaker():
             )[0]
 
         return montage
+
+
+class MontageMakerFromFiles(AbstractMontageMaker):
+    def __init__( # pylint: disable=R0913
+            self,
+            files: np.ndarray,
+            im_shape: tuple,
+            preds: np.ndarray = None,
+            seq_prob: np.ndarray = None,
+            targets: np.ndarray = None,
+            ):
+        super().__init__(
+            sample_size=len(files),
+            im_shape=im_shape,
+            preds=preds,
+            seq_prob=seq_prob,
+            targets=targets,
+            )
+        self.files = files
+
+    def load_image(self, idx: int) -> np.ndarray:
+        return cv2.imread(self.files[idx]) / 255.0
+
+
+class MontageMaker(MontageMakerFromFiles):
+    def __init__( # pylint: disable=R0913
+            self,
+            files: np.ndarray,
+            im_shape: tuple,
+            preds: np.ndarray = None,
+            seq_prob: np.ndarray = None,
+            targets: np.ndarray = None,
+            ):
+        err_str = '''
+        Use of MontageMaker is depreceated and will be removed in a future
+        version or potentially re-made without backwards compatibility.
+        '''
+        err_str = ' '.join(err_str.split('\n')).strip()
+        warnings.warn(err_str, DeprecationWarning)
+
+        super().__init__(
+            files=files,
+            im_shape=im_shape,
+            preds=preds,
+            seq_prob=seq_prob,
+            targets=targets,
+            )
+
+
+class MontageMakerFromDataset(AbstractMontageMaker):
+    def __init__( # pylint: disable=R0913
+            self,
+            dataset: data.Dataset,
+            im_shape: Tuple[int, int],
+            preds: np.ndarray = None,
+            seq_prob: np.ndarray = None,
+            targets: np.ndarray = None,
+            ):
+        super().__init__(
+            sample_size=len(dataset),
+            im_shape=im_shape,
+            preds=preds,
+            seq_prob=seq_prob,
+            targets=targets,
+            )
+        self.dataset = dataset
+        
+        # FIXME if dataset is SynthDataset, image is **NOT** going to match target or pred.
+        # Potentially raise error if dataset is SynthDataset (or inherit from)
+        # and preds or targets is not None?
+
+    def load_image(self, idx: int) -> np.ndarray:
+        image, _ = self.dataset[idx]
+        image = np.array(image)
+
+        return image
 
 
 @torch.no_grad()
