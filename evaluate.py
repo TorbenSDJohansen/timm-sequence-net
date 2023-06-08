@@ -38,10 +38,11 @@ from timmsn.utils import (
     multiple_coverage_acc_plot,
     multiple_certainty_acc_plot,
     MontageMaker,
+    MontageMakerFromDataset,
     DecoderFactory,
     )
 from timmsn.models import create_model_v2
-from timmsn.data import create_loader, SynthDataset
+from timmsn.data import create_loader, create_synth_dataset
 from timmsn.data.parsers import (
     setup_sqnet_parser,
     setup_tarball_parser,
@@ -198,7 +199,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
         model = torch.nn.DataParallel(model, device_ids=list(range(args.num_gpu)))
 
     if isinstance(parser_eval, SynthParser):
-        dataset = SynthDataset(parser_eval)
+        dataset= create_synth_dataset(parser_eval, args.dataset)
     else:
         dataset = create_dataset(
             root=args.data_dir, name=parser_eval or args.dataset, split=args.val_split,
@@ -326,12 +327,10 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
             fn_cer_acc_plot=os.path.join(output_dir, 'cer_acc.png'),
             )
 
-    if args.plots is not None and 'montage' in args.plots and args.read_from_tar:
-        _logger.warning('montage from --plots will not be created as --read-from-tar specified')
-    elif args.plots is not None and 'montage' in args.plots:
+    if args.plots is not None and 'montage' in args.plots:
         if has_cv2:
-            montage_maker = MontageMaker(
-                files=files,
+            montage_maker = MontageMakerFromDataset(
+                dataset=dataset,
                 im_shape=tuple(args.input_size[-2:][::-1]),
                 preds=preds_clean,
                 seq_prob=seq_prob,
