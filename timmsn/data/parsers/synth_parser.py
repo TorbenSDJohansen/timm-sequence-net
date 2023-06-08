@@ -71,6 +71,9 @@ def setup_synthetic_parser(
         formatter_kwargs: Union[List[str], None] = None,
         **kwargs,
         ):
+    if verbose == 0:
+        print('Setting up synthetic dataset.')
+
     transform_label, clean_pred, _num_classes = setup_formatter(
         formatter_name=formatter_name,
         formatter_kwargs=formatter_kwargs,
@@ -88,7 +91,7 @@ def setup_synthetic_parser(
     alphabet, max_seq_len = get_default_label_constructor_args()
 
     parser = SynthParser(
-        nb_samples=500_000,
+        nb_samples=500_000 if purpose == 'train' else 1000,
         label_to_target=transform_label,
         alphabet=alphabet,
         max_seq_len=max_seq_len,
