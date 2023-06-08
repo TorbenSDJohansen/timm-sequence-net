@@ -38,6 +38,7 @@ from timmsn.utils import (
     multiple_coverage_acc_plot,
     multiple_certainty_acc_plot,
     MontageMaker,
+    MontageMakerFromFiles,
     MontageMakerFromDataset,
     DecoderFactory,
     )
@@ -112,7 +113,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     elif args.formatter is not None:
         setup_fn = None
 
-        if args.dataset == 'synthetic':
+        if args.dataset.startswith('synthetic'):
             setup_fn = setup_synthetic_parser
         elif args.read_from_tar:
             setup_fn = setup_tarball_parser
@@ -336,6 +337,13 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
                 seq_prob=seq_prob,
                 targets=labels_clean,
                 )
+            # montage_maker = MontageMakerFromFiles(
+            #     files=files,
+            #     im_shape=tuple(args.input_size[-2:][::-1]),
+            #     preds=preds_clean,
+            #     seq_prob=seq_prob,
+            #     targets=labels_clean,
+            #     )
             montage = montage_maker.build_correct_incorrect_montage(10)
             cv2.imwrite(os.path.join(output_dir, 'montage.png'), montage) # pylint: disable=E1101
         else:
