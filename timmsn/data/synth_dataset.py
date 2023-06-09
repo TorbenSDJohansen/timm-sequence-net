@@ -309,9 +309,6 @@ class SynthDatasetMosaic(SynthDataset):
     rotate_range = [-10, 10]
     min_tile_size = [25, 25]
 
-    # FIXME probably need to re-implement get_pos to ensure not near border,
-    # as otherwise cannot rotate and keep text within boundaries
-
     def get_color(self, channels: int = 4) -> Tuple[int, ...]:
         return tuple(random.choices(range(256), k=channels))
 
@@ -327,7 +324,7 @@ class SynthDatasetMosaic(SynthDataset):
         randomness = random.random()
 
         # if size smaller than min_tile_size, do not call self
-        if size[0] <= self.min_tile_size[0] and size[1] <= self.min_tile_size[1]: # TODO consider if AND vs OR call... both makes sense
+        if size[0] <= self.min_tile_size[0] and size[1] <= self.min_tile_size[1]:
             if randomness < 0.5:
                 return self.get_random_one_color(size)
 
