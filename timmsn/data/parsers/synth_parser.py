@@ -30,8 +30,9 @@ class SynthParser(Parser):
         self.alphabet = alphabet
         self.max_seq_len = max_seq_len
 
-        # Need attribute "files" (or "samples") for eval
-        self.files = [''] * self.nb_samples
+    @property
+    def files(self): # Need attribute "files" (or "samples") for eval
+        return [''] * self.nb_samples
 
     def generate_label(self):
         seq_len = random.randint(1, self.max_seq_len)
