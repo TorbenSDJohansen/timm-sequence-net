@@ -59,9 +59,9 @@ from timmsn.utils import (
     )
 from timmsn.models import create_model_v2
 from timmsn.data import (
-    create_loader, 
-    Mixup, 
-    FastCollateMixup, 
+    create_loader,
+    Mixup,
+    FastCollateMixup,
     create_synth_dataset,
     )
 from timmsn.data.parsers import (
@@ -118,7 +118,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     elif args.formatter is not None:
         setup_fn = None
 
-        if args.dataset.startswith('synthetic'):
+        if isinstance(args.dataset, str) and args.dataset.startswith('synthetic'):
             setup_fn = setup_synthetic_parser
         elif args.read_from_tar:
             setup_fn = setup_tarball_parser
@@ -474,7 +474,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
             _logger.warning('montage from --initial-log will not be created as '
                             '--read-from-tar specified')
 
-        # FIXME if synthetic dataset, cannot log 
+        # FIXME if synthetic dataset, cannot log
 
         initial_log(
             args, output_dir, loader_train, loader_eval, clean_pred,
