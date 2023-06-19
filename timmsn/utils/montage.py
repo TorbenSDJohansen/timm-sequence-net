@@ -9,14 +9,11 @@ import math
 import warnings
 
 from functools import partial
-from typing import Callable, Dict, Iterable, Tuple
+from typing import Callable, Dict, Iterable, List, Tuple
 
 import numpy as np
 
 from torch.utils import data
-
-# from timmsn.data import SynthDataset # TODO TEST if still recursive import issue...
-# Seems YES. IF *start* by `from timmsn import data`` reach import error...
 
 has_imutils = False # pylint: disable=C0103
 try:
@@ -98,7 +95,12 @@ class AbstractMontageMaker:
     def load_image(self, index: int) -> np.ndarray:
         raise NotImplementedError
 
-    def prepare_images(self, idxs):
+    def prepare_images(self, idxs) -> List[np.ndarray]:
+        ''' Prepare list of np.ndarrays with prepared images; prepared here
+        refers to properly resized, and added a box with text with information
+        on 0-3 of label, prediction, and seq. prob.
+
+        '''
         prepared_images = []
 
         for idx in idxs:
@@ -310,12 +312,8 @@ class MontageMakerFromDataset(AbstractMontageMaker):
         self.raise_warning_if_synth_dataset()
 
     def raise_warning_if_synth_dataset(self):
-        # FIXME below leads to recursive import problem, but still nice to have check...
-        # if isinstance(dataset, SynthDataset) and any(
-        #         x is not None for x in [self.targets, self.preds, self.seq_prob]
-        #         ):
-        #     warnings.warn(self.warning_str_synth_ds)
-        pass
+        if hasattr(self.dataset, 'is_synth_dataset') and self.dataset.is_synth_dataset:
+            warnings.warn(self.warning_str_synth_ds)
 
     def load_image(self, index: int) -> np.ndarray:
         image, _ = self.dataset[index]
@@ -404,9 +402,8 @@ class MontageMakerFromSyntheticDatasetLoader(AbstractMontageMaker):
             create_loader: Callable,
             predict_fn: Callable,
             ):
-        # FIXME below leads to recursive import problem, but still nice to have check...
-        # if not isinstance(loader.dataset, SynthDataset):
-        #     raise TypeError("Loader's underlying dataset must be SynthDataset")
+        if not (hasattr(loader.dataset, 'is_synth_dataset') and loader.dataset.is_synth_dataset):
+            raise TypeError("Loader's underlying dataset must be SynthDataset")
 
         # Make sure not to reach OOM error if self.nb_samples too large
         self.nb_samples = min(self.nb_samples, loader.loader.batch_size)
@@ -452,6 +449,61 @@ def create_montage_maker(
         files_and_dataset_setup_args: Dict[str, np.ndarray] = None,
         loader_setup_args: Dict[str, Callable] = None,
         ):
+    """
+    Helper function to create montage maker as based on whether parser/dataset
+    are based on raw image files, .tar, synthetic, etc., and on whether used
+    due to --initial-log where predictions are not included or whether
+    predictions (and probabilities) should be included.
+
+    One of `files`, `dataset`, and `loader` must be specified. Which depends on
+    choice of `montage_maker_type`.
+
+    The function's return will be an instance of a child class of
+    AbstractMontageMaker with two notable methods:
+        1) `build_simple_montage`: Construct a montage of images with
+        predictions, certainties, and, if available, labels.
+        2) `build_correct_incorrect_montage`: Construct a montage of images
+        with predictions, certainties, and labels. The montage will have two
+        columns, the first of which contain correct predictions and the second
+        of which contain incorrect predicitons. Method may only be called if
+        labels/targets has been passed to the constructor.
+
+    Parameters
+    ----------
+    montage_maker_type : str
+        Type of montage_maker to create. Will differ based on whether parser/
+        dataset are based on raw image files, .tar, synthetic, etc., and on
+        whether used due to --initial-log where predictions are not included or
+        whether predictions (and probabilities) should be included.
+    im_shape : Tuple[int, int]
+        Target image width and height.
+    files : np.ndarray, optional
+        Array of image file names with full path. The default is None.
+    dataset : data.Dataset, optional
+        Dataset (torch.utils.data.Dataset). The default is None.
+    loader : Iterable, optional
+        Loader of a dataset (torch.utils.data.Dataset). The default is None.
+    files_and_dataset_setup_args : Dict[str, np.ndarray], optional
+        Dictionary with (up to) three key-value pairs, with the keys string and
+        all values np.ndarrays. Keys are "preds", "seq_prob", and "targets".
+        The default is None.
+    loader_setup_args : Dict[str, Callable], optional
+        DESCRIPTION. The default is None.
+
+    Raises
+    ------
+    TypeError
+        If the required (depending on `montage_maker_type`) instance of `files`,
+        `dataset`, or `loader` does not match required type.
+    ValueError
+        If non-valid value for `montage_maker_type` is used.
+
+    Returns
+    -------
+    AbstractMontageMaker
+        Instance of child class of AbstractMontageMaker.
+
+    """
     if montage_maker_type == 'files':
         if not isinstance(files, np.ndarray):
             raise TypeError(f'Files must be np.ndarray, got {type(files)}')
@@ -483,6 +535,9 @@ def create_montage_maker(
             )
 
     if montage_maker_type == 'initial-log':
+        if not isinstance(dataset, data.Dataset):
+            raise TypeError(f'dataset must be torch.utils.data.Dataset, got {type(dataset)}')
+
         return MontageMakerFromDatasetReplaceTargets(
             dataset=dataset,
             im_shape=im_shape,
