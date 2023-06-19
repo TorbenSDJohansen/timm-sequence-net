@@ -22,7 +22,7 @@ class SynthParser(Parser):
             label_to_target: Callable,
             alphabet: List[str],
             max_seq_len: int,
-            # TODO instead of alphabet, could add option to provide vocabulary
+            # Instead of alphabet, could add option to provide vocabulary
             ):
         super().__init__()
         self.nb_samples = nb_samples
@@ -67,13 +67,24 @@ def get_default_label_constructor_args() -> Tuple[List[str], int]:
 def setup_synthetic_parser(
         purpose: str,
         formatter_name: str,
+        dataset: str = '',
         num_classes: Union[List[int], None] = None,
         verbose: int = 0,
         formatter_kwargs: Union[List[str], None] = None,
-        **kwargs,
+        **kwargs, # pylint: disable=W0613
         ):
+    dataset_args = dataset.split('-')[1:]
+
+    try:
+        nb_samples = int(dataset_args[-1])
+    except ValueError:
+        if verbose == 0:
+            print('Not specified number of samples per epoch. Using defaults.')
+
+        nb_samples = 500_000 if purpose == 'train' else 1000
+
     if verbose == 0:
-        print('Setting up synthetic dataset.')
+        print(f'Setting up synthetic dataset {dataset}. Samples per epoch: {nb_samples}')
 
     transform_label, clean_pred, _num_classes = setup_formatter(
         formatter_name=formatter_name,
@@ -92,7 +103,7 @@ def setup_synthetic_parser(
     alphabet, max_seq_len = get_default_label_constructor_args()
 
     parser = SynthParser(
-        nb_samples=500_000 if purpose == 'train' else 1000,
+        nb_samples=nb_samples,
         label_to_target=transform_label,
         alphabet=alphabet,
         max_seq_len=max_seq_len,
@@ -100,7 +111,7 @@ def setup_synthetic_parser(
 
     if purpose == 'train':
         parser_eval = SynthParser(
-            nb_samples=min(50_000, int(0.1 * len(parser))),
+            nb_samples=max(1000, min(50_000, int(0.1 * len(parser)))), # in interval [1000, 50000]
             label_to_target=transform_label,
             alphabet=alphabet,
             max_seq_len=max_seq_len,
