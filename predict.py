@@ -23,9 +23,9 @@ from timm.utils import setup_default_logging
 # timmsn imports
 from timmsn.utils import (
     predict_sequence_v2,
-    MontageMaker,
     PredictSequenceAR,
     PredictSequenceCTC,
+    create_montage_maker,
     DecoderFactory,
     )
 from timmsn.models import create_model_v2
@@ -66,7 +66,8 @@ def main(): # pylint: disable=R0914, R0912, R0915
     args.pretrained = args.pretrained or not args.checkpoint
 
     output_dir = args.output
-    assert not os.path.isdir(output_dir), f'cannot write to already existing dir {output_dir}'
+    if os.path.isdir(output_dir):
+        raise IsADirectoryError(f'cannot write to already existing dir {output_dir}')
 
     if args.checkpoint == '':
         _logger.warning('Predicting without any checkpoint to load model from.')
@@ -101,6 +102,9 @@ def main(): # pylint: disable=R0914, R0912, R0915
             formatter_kwargs=args.formatter_kwargs,
             )
     elif args.formatter is not None:
+        if args.dataset.startswith('synthetic'):
+            raise ValueError('Predict does not support synthetic dataset, but got {args.dataset}')
+
         setup_fn = setup_tarball_parser if args.read_from_tar else setup_sqnet_parser
 
         parser_predict, _, clean_pred, num_classes = setup_fn(
@@ -156,7 +160,7 @@ def main(): # pylint: disable=R0914, R0912, R0915
     _logger.info('Model {} created with classifier {}, param count: {}'.format( # pylint: disable=W1202
         safe_model_name(args.model),
         args.classifier,
-        sum([m.numel() for m in model.parameters()])),
+        sum(m.numel() for m in model.parameters())),
         )
 
     data_config = resolve_data_config(vars(args), model=model, use_test_size=True, verbose=True)
@@ -267,17 +271,23 @@ def main(): # pylint: disable=R0914, R0912, R0915
 
     pred_df.to_csv(os.path.join(output_dir, 'preds.csv'), index=False)
 
-    if args.plots is not None and 'montage' in args.plots and args.read_from_tar:
-        _logger.warning('montage from --plots will not be created as '
-                        '--read-from-tar specified')
-    elif args.plots is not None and 'montage' in args.plots:
+    if args.plots is not None and 'montage' in args.plots:
         if has_cv2:
-            montage_maker = MontageMaker(
-                files=files,
+            if args.read_from_tar:
+                montage_maker_type = 'dataset'
+            else:
+                montage_maker_type = 'files'
+
+            montage_maker = create_montage_maker(
+                montage_maker_type=montage_maker_type,
                 im_shape=tuple(args.input_size[-2:][::-1]),
-                preds=preds_clean,
-                seq_prob=seq_prob,
-                targets=None,
+                files=files,
+                dataset=dataset,
+                loader=loader,
+                files_and_dataset_setup_args={
+                    'preds': preds_clean,
+                    'seq_prob': seq_prob,
+                    },
                 )
             montage = montage_maker.build_simple_montage((2, 10))
             cv2.imwrite(os.path.join(output_dir, 'montage.png'), montage) # pylint: disable=E1101

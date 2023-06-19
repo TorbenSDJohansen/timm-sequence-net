@@ -83,10 +83,11 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     args.pretrained = args.pretrained or not args.checkpoint
 
     output_dir = args.output
-    assert not os.path.isdir(output_dir), f'cannot write to already existing dir {output_dir}'
+    if os.path.isdir(output_dir):
+        raise IsADirectoryError(f'cannot write to already existing dir {output_dir}')
 
     if args.checkpoint == '':
-        _logger.warning('WARNING: Evaluating without any checkpoint to load model from.')
+        _logger.warning('Evaluating without any checkpoint to load model from.')
     else:
         # If checkpoint, no sense in first loading pretrained weights and then
         # overriding with checkpoint.
