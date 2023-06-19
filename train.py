@@ -208,7 +208,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         _logger.info('Model {} created with classifier {}, param count: {}'.format( # pylint: disable=W1202
             safe_model_name(args.model),
             args.classifier,
-            sum([m.numel() for m in model.parameters()])),
+            sum(m.numel() for m in model.parameters())),
             )
 
     data_config = resolve_data_config(vars(args), model=model, verbose=args.local_rank == 0)

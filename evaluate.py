@@ -177,7 +177,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     _logger.info('Model {} created with classifier {}, param count: {}'.format( # pylint: disable=W1202
         safe_model_name(args.model),
         args.classifier,
-        sum([m.numel() for m in model.parameters()])),
+        sum(m.numel() for m in model.parameters())),
         )
 
     data_config = resolve_data_config(vars(args), model=model, use_test_size=True, verbose=True)
@@ -307,7 +307,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
         eval_dfs = {'full': pred_df,}
         if args.eval_plots_omit_most_occ > 0:
             vals, counts = np.unique(labels_clean, return_counts=True)
-            sort_occ = pd.DataFrame({'vals': vals, 'counts': counts}).sort_values(
+            sort_occ = pd.DataFrame({'vals': vals, 'counts': counts}).sort_values( # pylint: disable=E1136
                 'counts', ascending=False,
                 )['vals'].values
             eval_dfs = {
