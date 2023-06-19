@@ -4,33 +4,14 @@
 """
 
 
-import math
-import warnings
 
-from typing import Callable, Tuple
+from typing import Callable
 
 import torch
 
 import numpy as np
 
 from torch import nn, Tensor
-from torch.utils import data
-
-from timmsn.data import SynthDataset
-
-has_imutils = False # pylint: disable=C0103
-try:
-    import imutils
-    has_imutils = True # pylint: disable=C0103
-except ImportError:
-    pass
-
-has_cv2 = False # pylint: disable=C0103
-try:
-    import cv2
-    has_cv2 = True # pylint: disable=C0103
-except ImportError:
-    pass
 
 has_matplotlib = False # pylint: disable=C0103
 try:
@@ -38,269 +19,6 @@ try:
     has_matplotlib = True # pylint: disable=C0103
 except ImportError:
     pass
-
-
-class AbstractMontageMaker:
-    """
-    Abstract class for constructing montages of images with predictions,
-    including the "certainty" (i.e., sequence probability), and optionally the
-    labels/targets.
-
-    All subclasses must implement the `load_image` method.
-
-    Parameters
-    ----------
-    sample_size : int
-        Sample size, i.e., length of dataset, used to draw indexes to load.
-    im_shape : Tuple[int. int]
-        The image shape, importantly this needs to be passed in cv2 format,
-        i.e. 2-tuple of elements (width, height). Images are loaded and then
-        reshaped to this size.
-    preds : np.ndarray
-        Predictions of shape (n, k), where k may even not exist, i.e. shape
-        (n,) is allowed. The default is None, since montages may be made even
-        when predictions are not available.
-    seq_prob : np.ndarray
-        Shape (n,) of seauence probabilities. The default is None, since
-        montages may be made even when certainties are not available.
-    targets : np.ndarray, optional
-        Labels of shape (n, k), where k may even not exist, i.e. shape (n,) is
-        allowed. The default is None, since montages may be made even when
-        labels are not available.
-
-    """
-
-    MIN_H = 40
-    TARGET_W = 150
-
-    def __init__( # pylint: disable=R0913
-            self,
-            sample_size: int,
-            im_shape: Tuple[int, int],
-            preds: np.ndarray = None,
-            seq_prob: np.ndarray = None,
-            targets: np.ndarray = None,
-            ):
-        self.sample_size = sample_size
-        self.im_shape = im_shape
-
-        self.targets = targets
-        self.preds = preds
-        self.seq_prob = seq_prob
-
-        self.check_input()
-
-    def check_input(self):
-        if not has_cv2:
-            raise ImportError('cannot create montages without cv2 installed')
-
-        if not has_imutils:
-            raise ImportError('cannot create montages without imutils installed')
-
-        for arr in (self.preds, self.seq_prob, self.targets):
-            if arr is not None:
-                if len(arr) != self.sample_size:
-                    raise ValueError('array with shape {arr.shaoe} does not match sample size {self.sample_size}')
-
-    def load_image(self, idx: int) -> np.ndarray:
-        raise NotImplementedError
-
-    def prepare_images(self, idxs):
-        prepared_images = []
-
-        for idx in idxs:
-            if self.targets is not None:
-                target = ''.join(('Label: ', self.targets[idx]))
-            else:
-                target = 'Label: not available'
-
-            if self.preds is not None:
-                pred = ''.join(('Prediction: ', self.preds[idx]))
-            else:
-                pred = 'Prediction: not available'
-
-            if self.seq_prob is not None:
-                certainty = f'Certainty: {round(self.seq_prob[idx] * 100, 1)}%.'
-            else:
-                certainty = 'Certainty: not available'
-
-            image = self.load_image(idx)
-            image = cv2.resize(image, self.im_shape) # pylint: disable=E1101
-
-            if image.shape[0] < self.MIN_H:
-                delta = self.MIN_H - image.shape[0]
-                delta_top = math.floor(delta / 2)
-                delta_bot = math.ceil(delta / 2)
-                image = cv2.copyMakeBorder(image, delta_top, delta_bot, 0, 0, cv2.BORDER_CONSTANT) # pylint: disable=E1101
-
-            mask = 0.5 * np.ones((image.shape[0], self.TARGET_W, image.shape[2]))
-            cv2.putText(mask, target, (5, 12), cv2.FONT_HERSHEY_SIMPLEX, 0.4, 0, 1, cv2.LINE_AA) # pylint: disable=E1101
-            cv2.putText(mask, pred, (5, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.4, 0, 1, cv2.LINE_AA) # pylint: disable=E1101
-            cv2.putText(mask, certainty, (5, 36), cv2.FONT_HERSHEY_SIMPLEX, 0.4, 0, 1, cv2.LINE_AA) # pylint: disable=E1101
-
-            image = np.concatenate((image, mask), axis=1)
-            image = cv2.copyMakeBorder(image, 5, 5, 5, 5, cv2.BORDER_CONSTANT) # pylint: disable=E1101
-            image *= 255
-
-            prepared_images.append(image)
-
-        return prepared_images
-
-    def build_simple_montage(self, shape: Tuple[int, int]) -> np.ndarray:
-        """
-        Construct a montage of images with predictions, certainties, and, if
-        available, labels.
-
-        Parameters
-        ----------
-        shape : tuple
-            The shape of the montage. The first element is the number of
-            columns of the montage and the second element is the number of rows
-            of the montage.
-
-        Returns
-        -------
-        montage : np.ndarray
-            Montage of images with predictions, certainties, and, if available,
-            labels.
-
-        """
-        nb_images = np.prod(shape)
-
-        assert len(shape) == 2
-
-        idxs = np.random.choice(range(self.sample_size), nb_images, False)
-        prepared_images = self.prepare_images(idxs)
-
-        montage = imutils.build_montages(
-            prepared_images,
-            (2 * self.im_shape[0] + 10, self.im_shape[1] + 10),
-            shape,
-            )[0]
-
-        return montage
-
-    def build_correct_incorrect_montage(self, nb_each: int) -> np.ndarray:
-        """
-        Construct a montage of images with predictions, certainties, and
-        labels. The montage will have two columns, the first of which contain
-        correct predictions and the second of which contain incorrect
-        predicitons. Method may only be called if labels/targets has been
-        passed to the constructor.
-
-        Parameters
-        ----------
-        nb_each : int
-            Number of rows of the montage, i.e. how many correct and incorrect
-            predictions are shown.
-
-        Returns
-        -------
-        montage : np.ndarray
-            Montage of images with predictions, certainties, and labels.
-
-        """
-        assert self.targets is not None
-
-        is_equal = self.targets == self.preds
-
-        if len(is_equal.shape) == 1:
-            is_equal = is_equal.reshape(-1, 1)
-
-        correct = np.prod(is_equal, axis=1)
-
-        good_idxs = np.random.choice(np.where(correct == 1)[0], nb_each, False)
-        bad_idxs = np.random.choice(np.where(correct == 0)[0], nb_each, False)
-
-        idxs = [x for t in zip(good_idxs, bad_idxs) for x in t]
-
-        prepared_images = self.prepare_images(idxs)
-
-        montage = imutils.build_montages(
-            prepared_images,
-            (2 * self.im_shape[0] + 10, self.im_shape[1] + 10),
-            (2, nb_each),
-            )[0]
-
-        return montage
-
-
-class MontageMakerFromFiles(AbstractMontageMaker):
-    def __init__( # pylint: disable=R0913
-            self,
-            files: np.ndarray,
-            im_shape: tuple,
-            preds: np.ndarray = None,
-            seq_prob: np.ndarray = None,
-            targets: np.ndarray = None,
-            ):
-        super().__init__(
-            sample_size=len(files),
-            im_shape=im_shape,
-            preds=preds,
-            seq_prob=seq_prob,
-            targets=targets,
-            )
-        self.files = files
-
-    def load_image(self, idx: int) -> np.ndarray:
-        return cv2.imread(self.files[idx]) / 255.0
-
-
-class MontageMaker(MontageMakerFromFiles):
-    def __init__( # pylint: disable=R0913
-            self,
-            files: np.ndarray,
-            im_shape: tuple,
-            preds: np.ndarray = None,
-            seq_prob: np.ndarray = None,
-            targets: np.ndarray = None,
-            ):
-        err_str = '''
-        Use of MontageMaker is depreceated and will be removed in a future
-        version or potentially re-made without backwards compatibility.
-        '''
-        err_str = ' '.join(err_str.split('\n')).strip()
-        warnings.warn(err_str, DeprecationWarning)
-
-        super().__init__(
-            files=files,
-            im_shape=im_shape,
-            preds=preds,
-            seq_prob=seq_prob,
-            targets=targets,
-            )
-
-
-class MontageMakerFromDataset(AbstractMontageMaker):
-    def __init__( # pylint: disable=R0913
-            self,
-            dataset: data.Dataset,
-            im_shape: Tuple[int, int],
-            preds: np.ndarray = None,
-            seq_prob: np.ndarray = None,
-            targets: np.ndarray = None,
-            ):
-        super().__init__(
-            sample_size=len(dataset),
-            im_shape=im_shape,
-            preds=preds,
-            seq_prob=seq_prob,
-            targets=targets,
-            )
-        self.dataset = dataset
-
-        if isinstance(dataset, SynthDataset) and any(
-                x is not None for x in [self.targets, self.preds, self.seq_prob]
-                ):
-            warnings.warn('Creation of montage from SynthDataset will not result in matching images and labels or predictions')
-
-    def load_image(self, idx: int) -> np.ndarray:
-        image, _ = self.dataset[idx]
-        image = np.array(image) / 255.0
-        image = np.transpose(image, (1, 2, 0))
-
-        return image
 
 
 @torch.no_grad()
@@ -346,8 +64,11 @@ def predict_sequence( # pylint: disable=R0914, R0912
         predicted probabilities for each element in each sequence.
 
     """
-    assert isinstance(loader.sampler, torch.utils.data.sampler.SequentialSampler)
-    assert not model.training
+    if not isinstance(loader.sampler, torch.utils.data.sampler.SequentialSampler):
+        raise TypeError('Loader of type {type(loader.sampler)} is not instance of torch.utils.data.sampler.SequentialSampler')
+
+    if model.training:
+        raise ValueError('Model is in training mode')
 
     probabilities = []
     labels = []
@@ -891,7 +612,8 @@ def coverage_acc_plot(
     None.
 
     """
-    assert has_matplotlib, 'cannot create plot without matplotlib installed'
+    if not has_matplotlib:
+        raise ImportError('cannot create plot without matplotlib installed')
 
     seq_acc_list = []
     coverage_list = []
@@ -956,7 +678,8 @@ def certainty_acc_plot(
     None.
 
     """
-    assert has_matplotlib, 'cannot create plot without matplotlib installed'
+    if not has_matplotlib:
+        raise ImportError('cannot create plot without matplotlib installed')
 
     seq_acc_list = []
     for threshold in thresholds:
@@ -1011,9 +734,12 @@ def multiple_coverage_acc_plot( # pylint: disable=R0914
     None.
 
     """
-    assert has_matplotlib, 'cannot create plot without matplotlib installed'
+    if not has_matplotlib:
+        raise ImportError('cannot create plot without matplotlib installed')
 
-    assert 0 <= lower_coverage <= 1
+    if not 0 <= lower_coverage <= 1:
+        raise ValueError(f'lower_coverage must be in [0, 1], got {lower_coverage}')
+
     assert horizontal_bar is None or (
         isinstance(horizontal_bar, tuple) and len(horizontal_bar) == 2
         and 0 <= horizontal_bar[0] <= 100 and isinstance(horizontal_bar[1], str)
@@ -1084,9 +810,12 @@ def multiple_certainty_acc_plot(
     None.
 
     """
-    assert has_matplotlib, 'cannot create plot without matplotlib installed'
+    if not has_matplotlib:
+        raise ImportError('cannot create plot without matplotlib installed')
 
-    assert 0 <= lower_coverage <= 1
+    if not 0 <= lower_coverage <= 1:
+        raise ValueError(f'lower_coverage must be in [0, 1], got {lower_coverage}')
+
     assert horizontal_bar is None or (
         isinstance(horizontal_bar, tuple) and len(horizontal_bar) == 2
         and 0 <= horizontal_bar[0] <= 100 and isinstance(horizontal_bar[1], str)
