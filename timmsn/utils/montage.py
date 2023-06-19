@@ -9,11 +9,14 @@ import math
 import warnings
 
 from functools import partial
-from typing import Callable, Iterable, Tuple
+from typing import Callable, Dict, Iterable, Tuple
 
 import numpy as np
 
 from torch.utils import data
+
+# from timmsn.data import SynthDataset # TODO TEST if still recursive import issue...
+# Seems YES. IF *start* by `from timmsn import data`` reach import error...
 
 has_imutils = False # pylint: disable=C0103
 try:
@@ -60,8 +63,8 @@ class AbstractMontageMaker:
 
     """
 
-    MIN_H = 40
-    TARGET_W = 150 # FIXME increase..? Text is sometimes cut, but will always happen for sufficiently long labels and/or preds...
+    MIN_H = 50
+    TARGET_W = 200
 
     def __init__( # pylint: disable=R0913
             self,
@@ -99,6 +102,10 @@ class AbstractMontageMaker:
         prepared_images = []
 
         for idx in idxs:
+            # Important to palce `self.load_image` call before retrieving label
+            # etc., as the call may be used to populate, e.g., `self.targets`
+            image = self.load_image(idx)
+
             if self.targets is not None:
                 target = ''.join(('Label: ', self.targets[idx]))
             else:
@@ -114,7 +121,6 @@ class AbstractMontageMaker:
             else:
                 certainty = 'Certainty: not available'
 
-            image = self.load_image(idx)
             image = cv2.resize(image, self.im_shape) # pylint: disable=E1101
 
             if image.shape[0] < self.MIN_H:
@@ -301,13 +307,15 @@ class MontageMakerFromDataset(AbstractMontageMaker):
             targets=targets,
             )
         self.dataset = dataset
+        self.raise_warning_if_synth_dataset()
 
+    def raise_warning_if_synth_dataset(self):
         # FIXME below leads to recursive import problem, but still nice to have check...
-        # TODO investigate: still issue after extract montage to own file?
         # if isinstance(dataset, SynthDataset) and any(
         #         x is not None for x in [self.targets, self.preds, self.seq_prob]
         #         ):
         #     warnings.warn(self.warning_str_synth_ds)
+        pass
 
     def load_image(self, index: int) -> np.ndarray:
         image, _ = self.dataset[index]
@@ -315,6 +323,42 @@ class MontageMakerFromDataset(AbstractMontageMaker):
         image = np.transpose(image, (1, 2, 0))
         image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
         image = image / 255.0
+
+        return image
+
+
+class MontageMakerFromDatasetReplaceTargets(MontageMakerFromDataset):
+    ''' Populate targets as `self.load_image` is called, to allow initial_log
+    to work with SynthDataset. Note that this class is built for initial_log
+    purpose, and thus does not support providing predictions or probabilities.
+
+    '''
+    def __init__( # pylint: disable=R0913
+            self,
+            dataset: data.Dataset,
+            im_shape: Tuple[int, int],
+            clean_pred: Callable,
+            ):
+        super().__init__(
+            dataset=dataset,
+            im_shape=im_shape,
+            preds=None,
+            seq_prob=None,
+            targets=np.array([''] * len(dataset), dtype=object),
+            )
+        self.clean_pred = clean_pred
+
+    def raise_warning_if_synth_dataset(self):
+        pass # Built to work with SynthDataset
+
+    def load_image(self, index: int) -> np.ndarray:
+        image, target = self.dataset[index]
+
+        image = np.transpose(image, (1, 2, 0))
+        image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
+        image = image / 255.0
+
+        self.targets[index] = self.clean_pred(target)
 
         return image
 
@@ -327,7 +371,7 @@ class RecallDataset:
     '''
     def __init__(
             self,
-            dataset,
+            dataset: data.Dataset,
             nb_samples: int,
             ):
         self.dataset = dataset
@@ -361,7 +405,6 @@ class MontageMakerFromSyntheticDatasetLoader(AbstractMontageMaker):
             predict_fn: Callable,
             ):
         # FIXME below leads to recursive import problem, but still nice to have check...
-        # TODO investigate: still issue after extract montage to own file?
         # if not isinstance(loader.dataset, SynthDataset):
         #     raise TypeError("Loader's underlying dataset must be SynthDataset")
 
@@ -401,6 +444,49 @@ class MontageMakerFromSyntheticDatasetLoader(AbstractMontageMaker):
 
 
 def create_montage_maker(
-        
+        montage_maker_type: str,
+        im_shape: Tuple[int, int],
+        files: np.ndarray = None,
+        dataset: data.Dataset = None,
+        loader: Iterable = None,
+        files_and_dataset_setup_args: Dict[str, np.ndarray] = None,
+        loader_setup_args: Dict[str, Callable] = None,
         ):
-    raise NotImplementedError
+    if montage_maker_type == 'files':
+        if not isinstance(files, np.ndarray):
+            raise TypeError(f'Files must be np.ndarray, got {type(files)}')
+
+        return MontageMakerFromFiles(
+            files=files,
+            im_shape=im_shape,
+            **files_and_dataset_setup_args,
+            )
+
+    if montage_maker_type == 'dataset':
+        if not isinstance(dataset, data.Dataset):
+            raise TypeError(f'dataset must be torch.utils.data.Dataset, got {type(dataset)}')
+
+        return MontageMakerFromDataset(
+            dataset=dataset,
+            im_shape=im_shape,
+            **files_and_dataset_setup_args,
+            )
+
+    if montage_maker_type == 'synth':
+        if not (hasattr(loader.dataset, 'is_synth_dataset') and loader.dataset.is_synth_dataset):
+            raise TypeError(f'Underlying dataset of loader must be SynthDataset, got {type(dataset.loader)}')
+
+        return MontageMakerFromSyntheticDatasetLoader(
+            loader=loader,
+            im_shape=im_shape,
+            **loader_setup_args,
+            )
+
+    if montage_maker_type == 'initial-log':
+        return MontageMakerFromDatasetReplaceTargets(
+            dataset=dataset,
+            im_shape=im_shape,
+            clean_pred=loader_setup_args['clean_pred'],
+            )
+
+    raise ValueError(f'montage_maker_type {montage_maker_type} does not match any cases')

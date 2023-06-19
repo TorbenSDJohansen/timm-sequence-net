@@ -220,6 +220,10 @@ class SynthDataset(data.Dataset):
         self._max_num_report_warning = 10
         self._num_warnings_raised = 0
 
+    @property
+    def is_synth_dataset(self):
+        return isinstance(self, SynthDataset)
+
     def init_fonts(self):
         min_size = int(0.1 * self.image_size[1])
         max_size = int(0.5 * self.image_size[1])
