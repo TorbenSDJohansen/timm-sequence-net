@@ -468,13 +468,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
     if args.initial_log and args.local_rank == 0:
         if clean_pred is None:
-            raise ValueError('clean_pred cannot be None when doing --initial-log')
-
-        if args.read_from_tar:
-            _logger.warning('montage from --initial-log will not be created as '
-                            '--read-from-tar specified')
-
-        # FIXME if synthetic dataset, cannot log
+            raise ValueError('clean_pred cannot be None when specifying --initial-log')
 
         initial_log(
             args, output_dir, loader_train, loader_eval, clean_pred,
