@@ -15,9 +15,7 @@ from collections import OrderedDict
 
 import torchvision
 
-import numpy as np
-
-from .results_util import MontageMaker
+from .montage import create_montage_maker
 
 has_cv2 = False # pylint: disable=C0103
 try:
@@ -62,21 +60,17 @@ def initial_log(
         padding=0,
         normalize=True)
 
-    idxs = np.random.choice(range(len(loader_train.dataset.parser.samples)), 20, replace=False)
-    samples = loader_train.dataset.parser.samples[idxs]
-    files = samples[:, 0]
-    labels = np.array([x for x in samples[:, 1]])
-    labels_clean = np.array(list(map(clean_pred, labels.astype(int))))
-
-    if has_cv2 and not args.read_from_tar:
-        montage_maker = MontageMaker(
-            files=files,
+    if has_cv2:
+        montage_maker = create_montage_maker(
+            montage_maker_type='initial-log',
             im_shape=tuple(args.input_size[-2:][::-1]),
-            targets=labels_clean.astype(str),
+            dataset=loader_train.dataset,
+            loader_setup_args={'clean_pred': clean_pred},
             )
         montage = montage_maker.build_simple_montage((2, 10))
         cv2.imwrite(os.path.join(output_dir, 'montage.jpg'), montage) # pylint: disable=E1101
     else:
+        print('You have requested to create cv2 montage but package not found.')
         montage = None
 
     if log_wandb:

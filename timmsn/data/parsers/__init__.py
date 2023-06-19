@@ -12,3 +12,4 @@ from .parser_sequence_net import (
     setup_sqnet_parser_predict_folders,
     setup_tarball_parser,
     )
+from .synth_parser import SynthParser, setup_synthetic_parser

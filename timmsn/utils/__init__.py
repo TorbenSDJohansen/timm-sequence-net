@@ -24,9 +24,15 @@ from .results_util import (
     PredictSequenceCTC,
     multiple_coverage_acc_plot,
     multiple_certainty_acc_plot,
-    MontageMaker,
     )
 from .log_util import initial_log, update_summary, pathhash, wandb_init
 from .masking import create_mask, generate_square_subsequent_mask
 from .decoders import greedy_decode, beam_search_decode, DecoderFactory
 from .checkpoint_saver import CheckpointSaver
+from .montage import (
+    create_montage_maker,
+    MontageMaker,
+    MontageMakerFromFiles,
+    MontageMakerFromDataset,
+    MontageMakerFromSyntheticDatasetLoader,
+    )

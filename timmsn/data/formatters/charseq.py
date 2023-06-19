@@ -51,11 +51,14 @@ def format_seq(
         raw_seq: str,
         max_seq_len: int,
         sep_value: Union[str, None],
-        invalid_pred_value: Union[str, None],
+        invalid_pred_value: str,
         format_chunk: Callable,
         clean_chunk: Callable,
+        target_max_seq_len: bool = False,
         ) -> np.ndarray:
-    if len(raw_seq) > max_seq_len:
+    if target_max_seq_len: # keep at most the first `max_seq_len` tokens
+        raw_seq = raw_seq[:max_seq_len]
+    elif len(raw_seq) > max_seq_len:
         raise ValueError(f'Input seq. longer than max. seq. len.: {len(raw_seq)} > {max_seq_len}')
 
     if sep_value is None:
@@ -98,7 +101,7 @@ def clean_seq(
         raw_pred: np.ndarray,
         max_seq_len: int,
         sep_value: Union[str, None],
-        invalid_pred_value: Union[str, None], # TODO is it OK w/ None value..?
+        invalid_pred_value: str,
         format_chunk: Callable,
         clean_chunk: Callable,
         assert_consistency: bool = True,
@@ -211,6 +214,10 @@ class CharSeqFormatter:
         if not self.map_char_idx == {v: k for k, v in self.map_idx_char.items()}:
             raise ValueError(f'map_char_idx {self.map_char_idx} must match map_idx_char {self.map_char_idx}')
 
+        for key in self.map_char_idx.keys():
+            if len(key) != 1:
+                raise ValueError(f'map_char_idx keys must be single characters, got key {key}')
+
         for key in self.map_idx_char.keys():
             if key in {UNK_IDX, PAD_IDX, BOS_IDX, EOS_IDX, SEP_IDX}:
                 raise ValueError(f'map_idx_char keys not allowed to match any default idxs, got {self.map_idx_char}')
@@ -295,6 +302,32 @@ class CharSeqFormatter:
             clean = self.empty_value # cast empty to desired value
 
         return clean
+
+
+class CharSeqFormatterAnyLength(CharSeqFormatter):
+    ''' Subclass CharSeqFormatter with the sole purpose of shortening input
+    sequences to `max_seq_len` by slicing up to `max_seq_len` instead of
+    raising ValueError. This is useful to create "any input"-like formatters.
+
+    '''
+    def initialize(self, max_seq_len: int):
+        self.format_seq = partial(
+            format_seq,
+            max_seq_len=max_seq_len,
+            sep_value=None,
+            invalid_pred_value=self.invalid_pred_value,
+            format_chunk=self.format_chunk,
+            clean_chunk=self.clean_chunk,
+            target_max_seq_len=True,
+            )
+        self.clean_seq = partial(
+            clean_seq,
+            max_seq_len=max_seq_len,
+            sep_value=None,
+            invalid_pred_value=self.invalid_pred_value,
+            format_chunk=self.format_chunk,
+            clean_chunk=self.clean_chunk,
+            )
 
 
 class CharSeqSepFormatter(CharSeqFormatter):
@@ -383,6 +416,25 @@ def alphanum_2() -> CharSeqFormatter:
         allowed_empty={'', '0=Mangler'},
         empty_value='',
         unk_value='?',
+        invalid_pred_value='InvalidPred',
+        )
+
+    return formatter
+
+
+@register_formatter
+def anyascii() -> CharSeqFormatterAnyLength:
+    chars = string.printable
+    chars += 'æøåÆØÅ'
+    map_char_idx, map_idx_char = construct_map(chars)
+
+    formatter = CharSeqFormatterAnyLength(
+        max_seq_len=40, # this is before BOS and EOS tokens added
+        map_char_idx=map_char_idx,
+        map_idx_char=map_idx_char,
+        allowed_empty={'', '0=Mangler'},
+        empty_value='',
+        unk_value='<unk>', # Does not make sense to use "?" here, as it is a valid token
         invalid_pred_value='InvalidPred',
         )
 

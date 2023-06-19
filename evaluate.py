@@ -37,15 +37,17 @@ from timmsn.utils import (
     PredictSequenceCTC,
     multiple_coverage_acc_plot,
     multiple_certainty_acc_plot,
-    MontageMaker,
+    create_montage_maker,
     DecoderFactory,
     )
 from timmsn.models import create_model_v2
-from timmsn.data import create_loader
+from timmsn.data import create_loader, create_synth_dataset
 from timmsn.data.parsers import (
     setup_sqnet_parser,
     setup_tarball_parser,
     setup_bdatasets_parser,
+    setup_synthetic_parser,
+    SynthParser,
     )
 from timmsn.data.formatters.constants import PAD_IDX, BOS_IDX, EOS_IDX
 
@@ -81,10 +83,11 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     args.pretrained = args.pretrained or not args.checkpoint
 
     output_dir = args.output
-    assert not os.path.isdir(output_dir), f'cannot write to already existing dir {output_dir}'
+    if os.path.isdir(output_dir):
+        raise IsADirectoryError(f'cannot write to already existing dir {output_dir}')
 
     if args.checkpoint == '':
-        _logger.warning('WARNING: Evaluating without any checkpoint to load model from.')
+        _logger.warning('Evaluating without any checkpoint to load model from.')
     else:
         # If checkpoint, no sense in first loading pretrained weights and then
         # overriding with checkpoint.
@@ -107,7 +110,14 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
             formatter_kwargs=args.formatter_kwargs,
             )
     elif args.formatter is not None:
-        setup_fn = setup_tarball_parser if args.read_from_tar else setup_sqnet_parser
+        setup_fn = None
+
+        if args.dataset.startswith('synthetic'):
+            setup_fn = setup_synthetic_parser
+        elif args.read_from_tar:
+            setup_fn = setup_tarball_parser
+        else:
+            setup_fn = setup_sqnet_parser
 
         parser_eval, _, clean_pred, num_classes = setup_fn(
             purpose='test',
@@ -168,7 +178,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     _logger.info('Model {} created with classifier {}, param count: {}'.format( # pylint: disable=W1202
         safe_model_name(args.model),
         args.classifier,
-        sum([m.numel() for m in model.parameters()])),
+        sum(m.numel() for m in model.parameters())),
         )
 
     data_config = resolve_data_config(vars(args), model=model, use_test_size=True, verbose=True)
@@ -188,13 +198,17 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     if args.num_gpu > 1:
         model = torch.nn.DataParallel(model, device_ids=list(range(args.num_gpu)))
 
-    dataset = create_dataset(
-        root=args.data_dir, name=parser_eval or args.dataset, split=args.val_split,
-        load_bytes=args.tf_preprocessing, class_map=args.class_map)
+    if isinstance(parser_eval, SynthParser):
+        dataset = create_synth_dataset(parser_eval, args.dataset)
+    else:
+        dataset = create_dataset(
+            root=args.data_dir, name=parser_eval or args.dataset, split=args.val_split,
+            load_bytes=args.tf_preprocessing, class_map=args.class_map)
 
     crop_pct = 1.0 if test_time_pool else data_config['crop_pct']
-    loader = create_loader(
-        dataset,
+
+    create_loader_partial = partial(
+        create_loader,
         input_size=data_config['input_size'],
         batch_size=args.batch_size,
         resize_method=args.resize_method,
@@ -202,10 +216,11 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
         interpolation=data_config['interpolation'],
         mean=data_config['mean'],
         std=data_config['std'],
-        num_workers=args.workers,
         crop_pct=crop_pct,
         pin_memory=args.pin_mem,
-        tf_preprocessing=args.tf_preprocessing)
+        tf_preprocessing=args.tf_preprocessing
+        )
+    loader = create_loader_partial(dataset, num_workers=args.workers)
 
     model.eval()
 
@@ -242,15 +257,16 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
     else:
         predict_fn = predict_sequence_v2
 
-    preds, seq_prob, files, labels, token_probs = predict_fn(
+    predict_fn = partial(
+        predict_fn,
         model=model,
-        loader=loader,
         amp_autocast=amp_autocast,
         no_prefetcher=args.no_prefetcher,
         channels_last=args.channels_last,
         retrieve_labels=True,
         retrieve_all_probs=args.retrieve_all_probs,
         )
+    preds, seq_prob, files, labels, token_probs = predict_fn(loader=loader)
 
     print('Cleaning predictions and labels.')
     clean_pred_accept_all = partial(clean_pred, assert_consistency=False)
@@ -292,7 +308,7 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
         eval_dfs = {'full': pred_df,}
         if args.eval_plots_omit_most_occ > 0:
             vals, counts = np.unique(labels_clean, return_counts=True)
-            sort_occ = pd.DataFrame({'vals': vals, 'counts': counts}).sort_values(
+            sort_occ = pd.DataFrame({'vals': vals, 'counts': counts}).sort_values( # pylint: disable=E1136
                 'counts', ascending=False,
                 )['vals'].values
             eval_dfs = {
@@ -314,16 +330,31 @@ def validate(args): # pylint: disable=C0116, R0914, R0912, R0915
             fn_cer_acc_plot=os.path.join(output_dir, 'cer_acc.png'),
             )
 
-    if args.plots is not None and 'montage' in args.plots and args.read_from_tar:
-        _logger.warning('montage from --plots will not be created as --read-from-tar specified')
-    elif args.plots is not None and 'montage' in args.plots:
+    if args.plots is not None and 'montage' in args.plots:
         if has_cv2:
-            montage_maker = MontageMaker(
-                files=files,
+            if args.dataset.startswith('synthetic'):
+                montage_maker_type = 'synth'
+            elif args.read_from_tar:
+                montage_maker_type = 'dataset'
+            else:
+                montage_maker_type = 'files'
+
+            montage_maker = create_montage_maker(
+                montage_maker_type=montage_maker_type,
                 im_shape=tuple(args.input_size[-2:][::-1]),
-                preds=preds_clean,
-                seq_prob=seq_prob,
-                targets=labels_clean,
+                files=files,
+                dataset=dataset,
+                loader=loader,
+                files_and_dataset_setup_args={
+                    'preds': preds_clean,
+                    'seq_prob': seq_prob,
+                    'targets': labels_clean,
+                    },
+                loader_setup_args={
+                    'clean_pred': clean_pred,
+                    'create_loader': create_loader_partial,
+                    'predict_fn': predict_fn,
+                    },
                 )
             montage = montage_maker.build_correct_incorrect_montage(10)
             cv2.imwrite(os.path.join(output_dir, 'montage.png'), montage) # pylint: disable=E1101

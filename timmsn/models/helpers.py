@@ -96,7 +96,7 @@ def load_checkpoint(
 
             raise AttributeError(err_str)
 
-        num_prefix_tokens = 0 if rgetattr(model, 'encoder.no_embed_class') else getattr(model, 'encoder.num_prefix_tokens', 1)
+        num_prefix_tokens = 0 if rgetattr(model, 'encoder.no_embed_class') else rgetattr(model, 'encoder.num_prefix_tokens', 1)
         gs_old = (
             int(tl_from_input_size[-2] / model.encoder.patch_embed.patch_size[0]),
             int(tl_from_input_size[-1] / model.encoder.patch_embed.patch_size[1]),
