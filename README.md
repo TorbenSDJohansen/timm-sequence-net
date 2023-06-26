@@ -58,7 +58,7 @@ python -m torch.distributed.launch --nproc_per_node=2 train.py ^
 --dataset HANA ^
 --config ./cfgs/deit3_b_s2s.yaml
 ```
-The configuration [file used](cfgs/deit3_b_s2s.yaml) results in a [DeiT III](https://arxiv.org/abs/2204.07118)-based model (specifically, a ViT-B model pre-trained on IN21k -> IN1k) as the encoder and uses a transformer decoder to transcribe the content of the image.
+The [configuration file used](cfgs/deit3_b_s2s.yaml) results in a [DeiT III](https://arxiv.org/abs/2204.07118)-based model (specifically, a ViT-B model pre-trained on IN21k -> IN1k) as the encoder and uses a transformer decoder to transcribe the content of the image.
 Note that, by default, the test split of a dataset will be used to evaluate the model after each epoch.
 To instead use, e.g., five percent of the training split, you can specify `--evalset train-split-0.05`.
 
@@ -97,14 +97,14 @@ python evaluate.py ^
 The code is licensed under Apache 2.0.
 
 ## Citing
-Note that much of this repository relies on work by Ross Wightman, the author of [PyTorch Image Models](https://github.com/huggingface/pytorch-image-models),
+Note that much of this repository relies on work by Ross Wightman, the author of [PyTorch Image Models](https://github.com/huggingface/pytorch-image-models).
 Consider if your citation should be a citation of PyTorch Image Models.
 If you want to cite this repository, you can use the BibTeX below.
 
 ### BibTeX
 
 ```bibtex
-@misc{tsdj2022timmsn,
+@misc{tsdj2023timmsn,
   author = {Torben Skov Dyg Johansen},
   title = {timm-sequence-net},
   year = {2023},

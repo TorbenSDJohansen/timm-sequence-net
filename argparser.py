@@ -335,8 +335,8 @@ def construct_parser(): # pylint: disable=R0915
                         help='How to construct evaluation data when training, e.g., "test" or "train-split-0.05" for 5 percent of training data.')  # TODO change "train-split-0.05" style to "--val-split test[:50%]" style, see https://github.com/rwightman/pytorch-image-models/discussions/973
     parser.add_argument('--data-split', default=None, type=str, choices=['train', 'test', 'predict'],
                         help='Explicitly choose train/test/predict dataset. Default to appropriate (train to train, etc.)')
-    parser.add_argument('--formatter', default=None, type=str,
-                        help='Choose a formatter. Dataset default otherwise used if using a bdatasets dataset.')
+    parser.add_argument('--formatter', default='anyascii', type=str,
+                        help='Formatter to map labels from text to seq. of integers. Default: Any ASCII + æøåÆØÅ, with max. len. 40')
     parser.add_argument('--formatter-kwargs', default=None, type=str,
                         help=' '.join((
                             'Provide **kwargs for formatter construction, which is needed in some cases.',
