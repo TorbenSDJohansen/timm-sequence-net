@@ -20,7 +20,7 @@ def parse_args():
     return args
 
 
-def remove(folder: str, keep: str):
+def remove(folder: str, keep: str) -> int:
     files = os.listdir(folder)
     files = [x for x in files if os.path.isfile(os.path.join(folder, x))]
 
@@ -35,6 +35,8 @@ def remove(folder: str, keep: str):
     for file in to_delete:
         os.remove(os.path.join(folder, file))
 
+    return len(to_delete)
+
 
 def main():
     args = parse_args()
@@ -44,13 +46,19 @@ def main():
     on_subfolders = args.on_subfolders
 
     if on_subfolders:
-        assert len(folders) == 1
+        if len(folders) > 1:
+            raise ValueError('Not possible to specify multiples --folders if --on-subfolders specified.')
+
         root = folders[0]
         folders = [os.path.join(root, x) for x in os.listdir(root)]
         folders = [x for x in folders if os.path.isdir(x)]
 
+    files_deleted = 0
+
     for folder in folders:
-        remove(folder, keep)
+        files_deleted += remove(folder, keep)
+
+    print(f'Deleted {files_deleted} files.')
 
 
 if __name__ == '__main__':
