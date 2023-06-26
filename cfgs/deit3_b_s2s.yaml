@@ -66,7 +66,6 @@ no_prefetcher: false
 no_resume_opt: false
 no_test_pool: false
 num_classes: null
-num_gpu: 1
 opt: lamb
 opt_betas: null
 opt_eps: null

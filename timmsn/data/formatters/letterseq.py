@@ -16,8 +16,6 @@ from timmsn.data.formatters.registry import register_formatter
 from .constants import UNK_IDX, PAD_IDX, BOS_IDX, EOS_IDX, SEP_IDX
 
 
-# TODO make alphanumeric seq perhaps, with subcases for only letters, numbers
-
 ALLOWED_SEPS = {' ', '-', ':', '/', '.'}
 ALLOWED_MISSING = {'0=Mangler', ''}
 
