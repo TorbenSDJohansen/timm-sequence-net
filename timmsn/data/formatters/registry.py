@@ -50,10 +50,14 @@ def _register_formatter(func: types.FunctionType, prefix: str = None):
 
 def register_formatter_with_prefix(arg: Union[Callable, str] = None) -> Callable:
     ''' Use @ decorator to add a formatter. Decorater works differently
-    depending on whether
+    depending on whether placed above function like:
+    1) @register_formatter_with_prefix
+    2) register_formatter_with_prefix("some_prefix")
 
-    If `prefix` specified, the
-    registered formatter will have name "prefix.func.__name__".
+    In case 1), this is identical to register_formatter. In case 2), the
+    formatter is added to the list of formatters with a prefix, that being the
+    "some_prefix"-part, i.e., like "some_prefix.formatter_name".
+
 
     '''
     if arg is not None and not isinstance(arg, str):
