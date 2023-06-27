@@ -4,9 +4,11 @@
 """
 
 
+import warnings
+
 import numpy as np
 
-from .registry import register_formatter
+from .registry import register_legacy_formatter
 
 
 __all__ = ['DateFormatter']
@@ -45,7 +47,7 @@ def _sanitize(raw_input: str):
         return None
 
     if not isinstance(raw_input, str):
-        raise Exception(
+        raise TypeError(
             f'Raw input must be string or None, received input {raw_input}' +
             f' of type {type(raw_input)}.'
             )
@@ -103,7 +105,7 @@ def _format_year2d(year: str) -> list:
     if len(year) == 2:
         return [int(year[0]), int(year[1])]
 
-    raise Exception(year)
+    raise ValueError(year)
 
 
 def _format_year4d(year: str) -> list:
@@ -125,7 +127,7 @@ def _format_year4d(year: str) -> list:
     if len(year) == 4:
         return [int(year[0]), int(year[1]), int(year[2]), int(year[3])]
 
-    raise Exception(year)
+    raise ValueError(year)
 
 
 LOOKUP_DAY_PRED_CLEAN = {
@@ -176,7 +178,7 @@ def transform_label_dd_m(raw_input: str) -> np.ndarray: # pylint: disable=C0116
     cleaned = clean_pred_dd_m(label, False)
 
     if ':'.join((day.lstrip('0'), month.lstrip('0'))) != cleaned:
-        raise Exception(raw_input, date, label, cleaned)
+        raise ValueError(raw_input, date, label, cleaned)
 
     return label.astype('float') # [4, 10, 14]
 
@@ -193,7 +195,7 @@ def clean_pred_dd_m(raw_pred: np.ndarray, assert_consistency: bool = True) -> st
         transformed_clean = transform_label_dd_m(clean)
 
         if not (transformed_clean is None or all(raw_pred.astype('float') == transformed_clean)):
-            raise Exception(raw_pred, clean, transformed_clean)
+            raise ValueError(raw_pred, clean, transformed_clean)
 
     return clean
 
@@ -225,7 +227,7 @@ def transform_label_dd_m_yy(raw_input: str) -> np.ndarray: # pylint: disable=C01
     cleaned = clean_pred_dd_m_yy(label, False)
 
     if ':'.join((day.lstrip('0'), month.lstrip('0'), year[-2:])) != cleaned:
-        raise Exception(raw_input, date, label, cleaned)
+        raise ValueError(raw_input, date, label, cleaned)
 
     return label.astype('float') # [4, 10, 14, 11, 11]
 
@@ -243,7 +245,7 @@ def clean_pred_dd_m_yy(raw_pred: np.ndarray, assert_consistency: bool = True) ->
         transformed_clean = transform_label_dd_m_yy(clean)
 
         if not (transformed_clean is None or all(raw_pred.astype('float') == transformed_clean)):
-            raise Exception(raw_pred, clean, transformed_clean)
+            raise ValueError(raw_pred, clean, transformed_clean)
 
     return clean
 
@@ -275,7 +277,7 @@ def transform_label_dd_m_yyyy(raw_input: str) -> np.ndarray: # pylint: disable=C
     cleaned = clean_pred_dd_m_yyyy(label, False)
 
     if ':'.join((day.lstrip('0'), month.lstrip('0'), year)) != cleaned:
-        raise Exception(raw_input, date, label, cleaned)
+        raise ValueError(raw_input, date, label, cleaned)
 
     return label.astype('float') # [4, 10, 14, 11, 11, 11, 11]
 
@@ -293,7 +295,7 @@ def clean_pred_dd_m_yyyy(raw_pred: np.ndarray, assert_consistency: bool = True) 
         transformed_clean = transform_label_dd_m_yyyy(clean)
 
         if not (transformed_clean is None or all(raw_pred.astype('float') == transformed_clean)):
-            raise Exception(raw_pred, clean, transformed_clean)
+            raise ValueError(raw_pred, clean, transformed_clean)
 
     return clean
 
@@ -311,25 +313,32 @@ class DateFormatter(): # pylint: disable=C0115, R0903
         }
 
     def __init__(self, label_format):
+        warning_str = f'''
+        Use of {__name__}.DateFormatter formatter is no longer supported and
+        may be removed in a future version.
+        '''
+        warning_str = ' '.join(warning_str.split('\n')).strip()
+        warning_str = ' '.join(warning_str.split())
+        warnings.warn(warning_str, DeprecationWarning)
+
         self.transform_label, self.clean_pred = self.map_format[label_format]
         self.num_classes = self.map_num_classes[label_format]
 
 
-@register_formatter
 def dates(formatting: str) -> DateFormatter:
     return DateFormatter(formatting)
 
 
-@register_formatter
+@register_legacy_formatter
 def dates_ddm() -> DateFormatter:
     return dates('dd-m')
 
 
-@register_formatter
+@register_legacy_formatter
 def dates_ddmyy() -> DateFormatter:
     return dates('dd-m-yy')
 
 
-@register_formatter
+@register_legacy_formatter
 def dates_ddmyyyy() -> DateFormatter:
     return dates('dd-m-yyyy')
