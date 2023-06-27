@@ -238,8 +238,8 @@ class Seq2SeqDateFormatter(): # pylint: disable=C0115, R0903
 
     def __init__(self, label_format):
         warning_str = f'''
-        Use of {__name__}.DateFormatter formatter is no longer supported and
-        may be removed in a future version.
+        Use of {__name__}.{self.__class__.__name__} formatter is no longer
+        supported and may be removed in a future version.
         '''
         warning_str = ' '.join(warning_str.split('\n')).strip()
         warning_str = ' '.join(warning_str.split())
