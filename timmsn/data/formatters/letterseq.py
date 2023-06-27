@@ -1,20 +1,22 @@
 # -*- coding: utf-8 -*-
 """
 @author: sa-tsdj
+
 """
 
 
 import string
 
-from typing import Union, List
 from functools import partial
+from typing import Union, List
 
 import numpy as np
 
-from timmsn.data.formatters.registry import register_formatter
-
+from .registry import register_formatter
 from .constants import UNK_IDX, PAD_IDX, BOS_IDX, EOS_IDX, SEP_IDX
 
+
+__all__ = ['LetterSeqFormatter']
 
 ALLOWED_SEPS = {' ', '-', ':', '/', '.'}
 ALLOWED_MISSING = {'0=Mangler', ''}
@@ -49,7 +51,7 @@ def _sanitize(raw_input: str) -> Union[None, str]:
         return None
 
     if not isinstance(raw_input, str):
-        raise Exception(
+        raise TypeError(
             f'Raw input must be string or None, received input {raw_input}' +
             f' of type {type(raw_input)}.'
             )
@@ -98,7 +100,7 @@ def _format_seq(
     clean = _clean_seq(label, max_seq_len, False)
 
     if SEP_VALUE.join(seq) != clean and not raw_seq == INVALID_PRED_VALUE:
-        raise Exception(seq, label, clean)
+        raise ValueError(seq, label, clean)
 
     return label.astype('float') # length `max_seq_len + 2`
 
@@ -143,7 +145,7 @@ def _clean_seq(
         transformed_clean = transformed_clean[:np.argmax(transformed_clean == EOS_IDX)]
 
         if clean != INVALID_PRED_VALUE and not all(mod_pred.astype('float') == transformed_clean):
-            raise Exception(raw_pred, mod_pred, clean, transformed_clean)
+            raise ValueError(raw_pred, mod_pred, clean, transformed_clean)
 
     return clean
 
