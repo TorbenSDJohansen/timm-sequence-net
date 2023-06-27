@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 """
-Created on Thu Sep 23 15:33:19 2021
-
 @author: sa-tsdj
+
 """
 
 import types
+
+from typing import List
 
 
 __all__ = [
@@ -18,7 +19,7 @@ __all__ = [
 
 _FORMATTER_ENTRYPOINTS = {}  # mapping of formatter names to entrypoint fns
 
-def register_formatter(func: types.FunctionType):
+def register_formatter(func: types.FunctionType) -> types.FunctionType:
     ''' Use @ decorator to add a formatter.
     '''
     # add formatter to __all__ in module
@@ -34,7 +35,7 @@ def register_formatter(func: types.FunctionType):
     return func
 
 
-def register_legacy_formatter(func: types.FunctionType):
+def register_legacy_formatter(func: types.FunctionType) -> types.FunctionType:
     ''' Use @ decorator to add a legacy formatter. Note that its registered
     name will be legacy.FUNCTION_NAME.
     '''
@@ -51,7 +52,7 @@ def register_legacy_formatter(func: types.FunctionType):
     return func
 
 
-def list_formatters(include_legacy: bool = False) -> list:
+def list_formatters(include_legacy: bool = False) -> List[str]:
     ''' List all formatters.
     '''
     all_formatters = _FORMATTER_ENTRYPOINTS.keys()
