@@ -27,4 +27,4 @@ However, for the default configuration files there is little sense in providing 
 Evaluating a trained model or using a trained model to predict follows the same format as training.
 However, some additional arguments are required in addition to the ones discussed above.
 * `--checkpoint`: The model checkpoint you want to use for evaluation/prediction.
-* `--output`: A *different* value for `--output` than the one used for training is required. It must be an as-of-yet not existent folder (which will then automatically be created). All output from evaluation/prediction is written to this folder. It no longer refers to a location where the model is stored (that us covered by `--checkpoint`).
+* `--output`: A *different* value for `--output` than the one used for training is required. It must be an as-of-yet not existent folder (which will then automatically be created). All output from evaluation/prediction is written to this folder. It no longer refers to a location where the model is stored (that is covered by `--checkpoint`).
