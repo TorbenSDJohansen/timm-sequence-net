@@ -24,5 +24,9 @@ from .classification import (
 
 from .factory import create_formatter
 from .registry import (
-    is_formatter, formatter_entrypoint, list_formatters, register_formatter,
+    is_formatter,
+    formatter_entrypoint,
+    list_formatters,
+    register_formatter,
+    register_legacy_formatter,
     )
