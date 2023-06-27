@@ -1,13 +1,18 @@
 # -*- coding: utf-8 -*-
 """
-Created on Wed Apr  6 12:37:57 2022
-
 @author: sa-tsdj
+
 """
+
+
+import warnings
 
 import numpy as np
 
-from timmsn.data.formatters.registry import register_formatter
+from .registry import register_legacy_formatter
+
+
+__all__ = ['CTCDateFormatter']
 
 ALLOWED_SEPS = {' ', '-', ':', '/', '.'}
 ALLOWED_MISSING = {','}
@@ -46,7 +51,7 @@ def _sanitize(raw_input: str):
         return None
 
     if not isinstance(raw_input, str):
-        raise Exception(
+        raise TypeError(
             f'Raw input must be string or None, received input {raw_input}' +
             f' of type {type(raw_input)}.'
             )
@@ -169,7 +174,7 @@ def transform_label_dd_m_yyyy(raw_input: str) -> np.ndarray: # pylint: disable=C
     cleaned = clean_pred_dd_m_yyyy(label, False)
 
     if ':'.join((day.lstrip('0'), month.lstrip('0'), year)) != cleaned:
-        raise Exception(raw_input, date, label, cleaned)
+        raise ValueError(raw_input, date, label, cleaned)
 
     return label.astype('float') # [4, 10, 14, 11, 11, 11, 11]
 
@@ -210,7 +215,7 @@ def clean_pred_dd_m_yyyy(raw_pred: np.ndarray, assert_consistency: bool = True) 
         transformed_clean = transform_label_dd_m_yyyy(clean)
 
         if not (transformed_clean is None or all(mod_pred.astype('float') == transformed_clean)):
-            raise Exception(raw_pred, mod_pred, clean, transformed_clean)
+            raise ValueError(raw_pred, mod_pred, clean, transformed_clean)
 
     return clean
 
@@ -224,10 +229,18 @@ class CTCDateFormatter(): # pylint: disable=C0115, R0903
         }
 
     def __init__(self, label_format):
+        warning_str = f'''
+        Use of {__name__}.DateFormatter formatter is no longer supported and
+        may be removed in a future version.
+        '''
+        warning_str = ' '.join(warning_str.split('\n')).strip()
+        warning_str = ' '.join(warning_str.split())
+        warnings.warn(warning_str, DeprecationWarning)
+
         self.transform_label, self.clean_pred = self.map_format[label_format]
         self.num_classes = self.map_num_classes[label_format]
 
 
-@register_formatter
+@register_legacy_formatter
 def ctc_dates_ddmyyyy() -> CTCDateFormatter:
     return CTCDateFormatter('dd-m-yyyy')
