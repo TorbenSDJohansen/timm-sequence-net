@@ -16,11 +16,12 @@ import pandas as pd
 import torch
 import torch.nn.parallel
 
-from timm.models import (
-    safe_model_name,
-    apply_test_time_pool,
-    load_checkpoint,
-    )
+try:
+    from timm.models import apply_test_time_pool
+except ImportError: # for newer versions of timm
+    from timm.layers import apply_test_time_pool
+
+from timm.models import safe_model_name, load_checkpoint
 from timm.data import (
     create_dataset,
     resolve_data_config,

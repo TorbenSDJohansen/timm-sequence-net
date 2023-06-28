@@ -19,7 +19,10 @@ import numpy as np
 
 from torch.utils.data import get_worker_info
 
-from timm.data.parsers.parser import Parser
+try:
+    from timm.data.parsers.parser import Parser
+except ModuleNotFoundError: # for newer versions of timm
+    from timm.data.readers.reader import Reader as Parser
 
 from timmsn.data.formatters import create_formatter, list_formatters
 from timmsn.utils import (

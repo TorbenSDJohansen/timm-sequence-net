@@ -16,7 +16,12 @@ import torch
 import numpy as np
 import pandas as pd
 
-from timm.models import apply_test_time_pool, safe_model_name, load_checkpoint
+try:
+    from timm.models import apply_test_time_pool
+except ImportError:
+    from timm.layers import apply_test_time_pool
+
+from timm.models import safe_model_name, load_checkpoint
 from timm.data import resolve_data_config, create_dataset
 from timm.utils import setup_default_logging
 

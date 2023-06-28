@@ -10,7 +10,10 @@ import string
 
 from typing import Callable, List, Tuple, Union
 
-from timm.data.parsers.parser import Parser
+try:
+    from timm.data.parsers.parser import Parser
+except ModuleNotFoundError: # for newer versions of timm
+    from timm.data.readers.reader import Reader as Parser
 
 from .parser_sequence_net import setup_formatter
 
