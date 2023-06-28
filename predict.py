@@ -7,6 +7,7 @@
 import os
 import logging
 import shutil
+import warnings
 
 from functools import partial
 from contextlib import suppress
@@ -56,6 +57,7 @@ except AttributeError:
     pass
 
 
+warnings.filterwarnings('always', category=DeprecationWarning)
 torch.backends.cudnn.benchmark = True
 _logger = logging.getLogger('inference') # pylint: disable=C0103
 

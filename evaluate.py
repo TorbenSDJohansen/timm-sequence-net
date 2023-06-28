@@ -6,6 +6,7 @@
 
 import os
 import logging
+import warnings
 
 from functools import partial
 from contextlib import suppress
@@ -76,6 +77,7 @@ except ImportError:
     pass
 
 
+warnings.filterwarnings('always', category=DeprecationWarning)
 torch.backends.cudnn.benchmark = True
 _logger = logging.getLogger('validate') # pylint: disable=C0103
 
