@@ -9,7 +9,7 @@ import warnings
 
 import numpy as np
 
-from .registry import register_legacy_formatter
+from ..registry import register_legacy_formatter
 
 
 __all__ = ['DateFormatter']

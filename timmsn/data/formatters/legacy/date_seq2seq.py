@@ -9,8 +9,8 @@ import warnings
 
 import numpy as np
 
-from .registry import register_legacy_formatter
-from .constants import PAD_IDX, BOS_IDX, EOS_IDX, SEP_IDX
+from ..registry import register_legacy_formatter
+from ..constants import PAD_IDX, BOS_IDX, EOS_IDX, SEP_IDX
 
 
 __all__ = ['Seq2SeqDateFormatter']
