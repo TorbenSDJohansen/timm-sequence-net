@@ -15,9 +15,16 @@ from typing import Union, List, Set, Dict, Tuple, Callable
 
 import numpy as np
 
-from timmsn.data.formatters.registry import register_formatter
+from .registry import register_formatter
 from .constants import UNK_IDX, PAD_IDX, BOS_IDX, EOS_IDX, SEP_IDX
 
+
+__all__ = [
+    'CharSeqFormatter',
+    'CharSeqFormatterAnyLength',
+    'CharSeqSepFormatter',
+    'CharSeqSepSubsetFormatter',
+    ]
 
 def construct_map(chars: List[str]) -> Tuple[Dict[str, int], Dict[int, str]]:
     for char in chars:

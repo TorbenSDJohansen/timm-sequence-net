@@ -4,14 +4,19 @@
 
 Maps a sequence of numbers into a label (and back again).
 
-Leading 0s are deleted, i.e. "0023" is treated as "23".
+Leading 0s are deleted, i.e., "0023" is treated as "23".
+
 """
 
 
+import warnings
+
 import numpy as np
 
-from .registry import register_formatter
+from ..registry import register_legacy_formatter
 
+
+__all__ = ['NumSeqFormatter']
 
 def _sanitize(raw_input: str or int or float):
     if raw_input is None:
@@ -31,14 +36,20 @@ def _sanitize(raw_input: str or int or float):
 
 class NumSeqFormatter: # pylint: disable=C0115
     def __init__(self, max_len: int, min_len: int = 1):
-        assert max_len >= min_len >= 1
+        warning_str = f'''
+        Use of {__name__}.{self.__class__.__name__} formatter is no longer
+        supported and may be removed in a future version.
+        '''
+        warning_str = ' '.join(warning_str.split('\n')).strip()
+        warning_str = ' '.join(warning_str.split())
+        warnings.warn(warning_str, DeprecationWarning)
+
+        if not max_len >= min_len >= 1:
+            raise ValueError('max_len >= min_len >= 1 not satisfied')
 
         self.max_len = max_len
         self.min_len = min_len
         self.num_classes = [11] * self.max_len
-
-        # TODO allow restriction, such as an optional arg of a set either include or exclude
-        # TODO if handle bad cpd, do so before anything else in both methods.
 
     def transform_label(self, raw_input: int or float or str) -> np.ndarray: # pylint: disable=C0116
         if raw_input == 'empty':
@@ -94,11 +105,11 @@ class NumSeqFormatter: # pylint: disable=C0115
         if assert_consistency:
             transformed_clean = self.transform_label(clean)
             if not (transformed_clean is None or all(pred.astype('float') == transformed_clean)):
-                raise Exception(raw_pred, pred, clean, transformed_clean)
+                raise ValueError(raw_pred, pred, clean, transformed_clean)
 
         return clean
 
 
-@register_formatter
+@register_legacy_formatter
 def numseq(**kwargs) -> NumSeqFormatter:
     return NumSeqFormatter(**kwargs)

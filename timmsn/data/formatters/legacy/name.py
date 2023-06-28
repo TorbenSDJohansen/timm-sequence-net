@@ -5,10 +5,11 @@
 
 
 import string
+import warnings
 
 import numpy as np
 
-from .registry import register_formatter
+from ..registry import register_legacy_formatter
 
 
 __all__ = ['NameFormatter']
@@ -36,7 +37,15 @@ class NameFormatter(): # pylint: disable=C0115, R0903
             max_name_len: int,
             max_nb_names: int,
             rm_spaces: bool = False,
-        ):
+            ):
+        warning_str = f'''
+        Use of {__name__}.{self.__class__.__name__} formatter is no longer
+        supported and may be removed in a future version.
+        '''
+        warning_str = ' '.join(warning_str.split('\n')).strip()
+        warning_str = ' '.join(warning_str.split())
+        warnings.warn(warning_str, DeprecationWarning)
+
         self.map_format = {
             'last': (self.transform_label_individual_name, self.clean_pred_individual_name),
             # 'first': None,
@@ -154,19 +163,20 @@ class NameFormatter(): # pylint: disable=C0115, R0903
             transformed_clean = self.transform_label_individual_name(clean)
 
             if not all(pred.astype('float') == transformed_clean):
-                raise Exception(raw_pred, pred, clean, transformed_clean)
+                raise ValueError(raw_pred, pred, clean, transformed_clean)
 
         return clean
 
 
-@register_formatter
 def names(**kwargs) -> NameFormatter:
     return NameFormatter(**kwargs)
 
 
-@register_formatter
+@register_legacy_formatter
 def lastnames(max_name_len: int, rm_spaces: bool) -> NameFormatter:
     return names(
-        label_format='last', max_name_len=max_name_len,
-        max_nb_names=1, rm_spaces=rm_spaces,
+        label_format='last',
+        max_name_len=max_name_len,
+        max_nb_names=1,
+        rm_spaces=rm_spaces,
         )

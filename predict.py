@@ -7,6 +7,7 @@
 import os
 import logging
 import shutil
+import warnings
 
 from functools import partial
 from contextlib import suppress
@@ -38,7 +39,6 @@ from timmsn.data import create_loader
 from timmsn.data.parsers import (
     setup_sqnet_parser,
     setup_tarball_parser,
-    setup_bdatasets_parser,
     setup_sqnet_parser_predict_folders,
     )
 from timmsn.data.formatters.constants import PAD_IDX, BOS_IDX, EOS_IDX
@@ -61,6 +61,7 @@ except AttributeError:
     pass
 
 
+warnings.filterwarnings('always', category=DeprecationWarning)
 torch.backends.cudnn.benchmark = True
 _logger = logging.getLogger('inference') # pylint: disable=C0103
 
@@ -84,7 +85,11 @@ def main(): # pylint: disable=R0914, R0912, R0915
     if len(args.dataset) == 1:
         args.dataset = args.dataset[0]
 
-    parser_predict = clean_pred = unpacked_folders = None
+    if args.formatter is None:
+        raise ValueError('Must provide value for option --formatter.')
+
+    unpacked_folders = None
+
     if args.predict_folders is not None:
         parser_predict, clean_pred, unpacked_folders, num_classes = setup_sqnet_parser_predict_folders(
             formatter_name=args.formatter,
@@ -94,19 +99,7 @@ def main(): # pylint: disable=R0914, R0912, R0915
             verbose=args.local_rank,
             formatter_kwargs=args.formatter_kwargs,
             )
-    elif isinstance(args.dataset, str) and args.dataset.startswith('bdatasets.'):
-        parser_predict, _, clean_pred, num_classes = setup_bdatasets_parser(
-            purpose='predict',
-            dataset=args.dataset,
-            data_dir=args.data_dir,
-            evalset=args.evalset,
-            formatter_name=args.formatter,
-            num_classes=args.num_classes,
-            split=args.data_split,
-            verbose=args.local_rank,
-            formatter_kwargs=args.formatter_kwargs,
-            )
-    elif args.formatter is not None:
+    else:
         if args.dataset.startswith('synthetic'):
             raise ValueError('Predict does not support synthetic dataset, but got {args.dataset}')
 
