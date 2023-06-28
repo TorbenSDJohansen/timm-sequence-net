@@ -4,7 +4,6 @@
 
 """
 
-import types
 
 from typing import Callable, List, Union
 
@@ -25,7 +24,7 @@ ALLOWED_FORMATTER_PREFIXES = [
     'example',
     ]
 
-def _register_formatter(func: types.FunctionType, prefix: str = None):
+def _register_formatter(func: Callable, prefix: str = None) -> Callable:
     # add formatter to __all__ in module
     formatter_name = func.__name__
 
@@ -66,7 +65,7 @@ def register_formatter_with_prefix(arg: Union[Callable, str] = None) -> Callable
     if callable(arg):
         return register_formatter
 
-    def decorater(func: types.FunctionType):
+    def decorater(func: Callable) -> Callable:
         _register_formatter(func, prefix=arg)
 
         return func
@@ -74,7 +73,7 @@ def register_formatter_with_prefix(arg: Union[Callable, str] = None) -> Callable
     return decorater
 
 
-def register_formatter(func: types.FunctionType) -> types.FunctionType:
+def register_formatter(func: Callable) -> Callable:
     ''' Use @ decorator to add a formatter.
     '''
     _register_formatter(func)
@@ -82,7 +81,7 @@ def register_formatter(func: types.FunctionType) -> types.FunctionType:
     return func
 
 
-def register_legacy_formatter(func: types.FunctionType) -> types.FunctionType:
+def register_legacy_formatter(func: Callable) -> Callable:
     ''' Use @ decorator to add a legacy formatter. Note that its registered
     name will be legacy.FUNCTION_NAME.
     '''
@@ -117,7 +116,7 @@ def is_formatter(formatter_name: str) -> bool:
     return formatter_name in _FORMATTER_ENTRYPOINTS
 
 
-def formatter_entrypoint(formatter_name: str) -> types.FunctionType:
+def formatter_entrypoint(formatter_name: str) -> Callable:
     """ Fetch a formatter entrypoint for specified formatter name.
     """
     return _FORMATTER_ENTRYPOINTS[formatter_name]
