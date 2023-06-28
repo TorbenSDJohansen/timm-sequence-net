@@ -5,11 +5,7 @@
 """
 
 
-from .date import DateFormatter
-from .date_ctc import CTCDateFormatter
-from .date_seq2seq import Seq2SeqDateFormatter
-from .name import NameFormatter
-from .numberseq import NumSeqFormatter
+from . import legacy
 from .letterseq import LetterSeqFormatter
 from .charseq import (
     construct_map,
