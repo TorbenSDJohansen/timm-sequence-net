@@ -15,6 +15,7 @@ from typing import Union, List, Set, Dict, Tuple, Callable
 
 import numpy as np
 
+from .abstract_formatter import AbstractFormatter
 from .registry import register_formatter
 from .constants import UNK_IDX, PAD_IDX, BOS_IDX, EOS_IDX, SEP_IDX
 
@@ -165,7 +166,7 @@ def clean_seq(
     return clean
 
 
-class CharSeqFormatter:
+class CharSeqFormatter(AbstractFormatter):
     # Pre-initialization declaration to show guaranteed attribute existence
     format_seq = None
     clean_seq = None
@@ -294,7 +295,7 @@ class CharSeqFormatter:
     def num_classes(self):
         return [max(self.map_idx_char) + 1] * (self._max_seq_len + 2) # + 2 for BOS, EOS
 
-    def transform_label(self, raw_input: str) -> np.ndarray: # output: array of non-negative "ints"; represented as floats
+    def transform_label(self, raw_input: str) -> Union[np.ndarray, None]:
         seq = self.sanitize(raw_input)
 
         if seq is None:
@@ -302,7 +303,7 @@ class CharSeqFormatter:
 
         return self.format_seq(seq)
 
-    def clean_pred(self, raw_pred: np.ndarray, assert_consistency: bool = True) -> Union[str, None]: # input: array of non-negative ints
+    def clean_pred(self, raw_pred: np.ndarray, assert_consistency: bool = True) -> str:
         clean = self.clean_seq(raw_pred, assert_consistency=assert_consistency)
 
         if clean == '':
