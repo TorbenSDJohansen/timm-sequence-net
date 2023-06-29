@@ -23,11 +23,16 @@ from timm.data import (
     resolve_data_config,
     AugMixDataset,
     )
+
+try:
+    from timm.models import convert_splitbn_model
+except ImportError: # for newer versions of timm
+    from timm.layers import convert_splitbn_model
+
 from timm.models import (
     safe_model_name,
     resume_checkpoint,
     load_checkpoint,
-    convert_splitbn_model,
     )
 from timm.utils import (
     NativeScaler,
