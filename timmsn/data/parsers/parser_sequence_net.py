@@ -314,14 +314,12 @@ def setup_formatter(
         if verbose == 0:
             print(f'Formatted formatter kwargs: {kwargs}.')
 
-    if formatter_name in list_formatters():
+    if formatter_name in list_formatters(True):
         formatter = create_formatter(
             formatter_name, **kwargs,
             )
     else:
-        if verbose == 0:
-            print(f'Requested formatter {formatter_name} not in list of available formatters {list_formatters()}.')
-        raise ValueError(f'{formatter_name} not in list of available formatters {list_formatters()}.')
+        raise ValueError(f'{formatter_name} not in list of available formatters {list_formatters(True)}.')
 
     return formatter.transform_label, formatter.clean_pred, formatter.num_classes
 
