@@ -55,8 +55,8 @@ class AbstractFormatter(abc.ABC):
         """
         ...
 
-    @abc.abstractmethod
     @property
+    @abc.abstractmethod
     def max_seq_len(self) -> int:
         """
         Return the maximum sequence length of the formatter. Note that this
@@ -73,8 +73,8 @@ class AbstractFormatter(abc.ABC):
         """
         ...
 
-    @abc.abstractmethod
     @property
+    @abc.abstractmethod
     def num_classes(self) -> List[int]:
         """
         Number of classes of each element in sequence.
