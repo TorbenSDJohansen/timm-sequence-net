@@ -6,6 +6,7 @@
 
 
 from . import legacy
+from .abstract_formatter import AbstractFormatter
 from .letterseq import LetterSeqFormatter
 from .charseq import (
     construct_map,

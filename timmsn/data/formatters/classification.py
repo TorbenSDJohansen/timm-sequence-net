@@ -11,6 +11,7 @@ from typing import Dict, List, Set, Tuple, Union
 
 import numpy as np
 
+from .abstract_formatter import AbstractFormatter
 from .registry import register_formatter_with_prefix
 from .constants import UNK_IDX, PAD_IDX, BOS_IDX, EOS_IDX, SEP_IDX
 
@@ -32,7 +33,7 @@ def construct_classification_map(classes: List[str]) -> Tuple[Dict[str, int], Di
     return map_class_idx, map_idx_class
 
 
-class ClassificationFormatter:
+class ClassificationFormatter(AbstractFormatter):
     def __init__(
             self,
             map_class_idx: Dict[str, int],

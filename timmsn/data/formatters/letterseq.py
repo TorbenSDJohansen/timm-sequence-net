@@ -12,6 +12,7 @@ from typing import Union, List
 
 import numpy as np
 
+from .abstract_formatter import AbstractFormatter
 from .registry import register_formatter
 from .constants import UNK_IDX, PAD_IDX, BOS_IDX, EOS_IDX, SEP_IDX
 
@@ -158,7 +159,7 @@ def _grab_subseq(seq: str, start: int, end: Union[int, None]) -> str:
     return seq
 
 
-class LetterSeqFormatter(): # pylint: disable=C0115, R0903
+class LetterSeqFormatter(AbstractFormatter):
     """
     Formatter for any continous subsequence of a sequence of words of letters,
     specifically lowercase a-å. For example, this can be used to grab the last
