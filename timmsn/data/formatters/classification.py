@@ -11,9 +11,11 @@ from typing import Dict, List, Set, Tuple, Union
 
 import numpy as np
 
-from timmsn.data.formatters.registry import register_formatter
+from .registry import register_formatter_with_prefix
 from .constants import UNK_IDX, PAD_IDX, BOS_IDX, EOS_IDX, SEP_IDX
 
+
+__all__ = ['ClassificationFormatter']
 
 def construct_classification_map(classes: List[str]) -> Tuple[Dict[str, int], Dict[int, str]]:
     for some_class in classes:
@@ -166,8 +168,8 @@ class ClassificationFormatter:
         return clean
 
 
-@register_formatter
-def example_city_classifier() -> ClassificationFormatter:
+@register_formatter_with_prefix('example')
+def city_classifier() -> ClassificationFormatter:
     ''' To create formatter for some other classification task, simply change
     the classes below to a list of classes for your specific task.
 
@@ -193,8 +195,8 @@ def example_city_classifier() -> ClassificationFormatter:
     return formatter
 
 
-@register_formatter
-def example_two_digits_classifier() -> ClassificationFormatter:
+@register_formatter_with_prefix('example')
+def two_digits_classifier() -> ClassificationFormatter:
     ''' Example of casting 2-digit problem as classification problem.
 
     '''

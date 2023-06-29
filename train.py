@@ -7,6 +7,7 @@
 import time
 import os
 import logging
+import warnings
 
 from collections import OrderedDict
 from contextlib import suppress
@@ -22,11 +23,16 @@ from timm.data import (
     resolve_data_config,
     AugMixDataset,
     )
+
+try:
+    from timm.models import convert_splitbn_model
+except ImportError: # for newer versions of timm
+    from timm.layers import convert_splitbn_model
+
 from timm.models import (
     safe_model_name,
     resume_checkpoint,
     load_checkpoint,
-    convert_splitbn_model,
     )
 from timm.utils import (
     NativeScaler,
@@ -58,11 +64,17 @@ from timmsn.utils import (
     CheckpointSaver,
     )
 from timmsn.models import create_model_v2
-from timmsn.data import create_loader, Mixup, FastCollateMixup
+from timmsn.data import (
+    create_loader,
+    Mixup,
+    FastCollateMixup,
+    create_synth_dataset,
+    )
 from timmsn.data.parsers import (
     setup_sqnet_parser,
-    setup_bdatasets_parser,
     setup_tarball_parser,
+    setup_synthetic_parser,
+    SynthParser,
     )
 from timmsn.data.formatters.constants import PAD_IDX
 
@@ -85,6 +97,7 @@ except ImportError:
     has_wandb = False # pylint: disable=C0103
 
 
+warnings.filterwarnings('always', category=DeprecationWarning)
 torch.backends.cudnn.benchmark = True
 _logger = logging.getLogger('train') # pylint: disable=C0103
 
@@ -95,37 +108,31 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     if len(args.dataset) == 1:
         args.dataset = args.dataset[0]
 
-    parser_train = parser_eval = clean_pred = None
-    if isinstance(args.dataset, str) and args.dataset.startswith('bdatasets.'):
-        parser_train, parser_eval, clean_pred, num_classes = setup_bdatasets_parser(
-            purpose='train',
-            dataset=args.dataset,
-            data_dir=args.data_dir,
-            evalset=args.evalset,
-            formatter_name=args.formatter,
-            num_classes=args.num_classes,
-            split=args.data_split,
-            verbose=args.local_rank,
-            formatter_kwargs=args.formatter_kwargs,
-            )
-    elif args.formatter is not None:
-        setup_fn = setup_tarball_parser if args.read_from_tar else setup_sqnet_parser
+    if args.formatter is None:
+        raise ValueError('Must provide value for option --formatter.')
 
-        parser_train, parser_eval, clean_pred, num_classes = setup_fn(
-            purpose='train',
-            dataset=args.dataset,
-            data_dir=args.data_dir,
-            dataset_structure=args.dataset_structure,
-            evalset=args.evalset,
-            formatter_name=args.formatter,
-            num_classes=args.num_classes,
-            split=args.data_split,
-            verbose=args.local_rank,
-            formatter_kwargs=args.formatter_kwargs,
-            dataset_cells=args.dataset_cells,
-            dataset_cells_eval=args.dataset_cells_eval,
-            labels_subdir=args.labels_subdir,
-            )
+    if isinstance(args.dataset, str) and args.dataset.startswith('synthetic'):
+        setup_fn = setup_synthetic_parser
+    elif args.read_from_tar:
+        setup_fn = setup_tarball_parser
+    else:
+        setup_fn = setup_sqnet_parser
+
+    parser_train, parser_eval, clean_pred, num_classes = setup_fn(
+        purpose='train',
+        dataset=args.dataset,
+        data_dir=args.data_dir,
+        dataset_structure=args.dataset_structure,
+        evalset=args.evalset,
+        formatter_name=args.formatter,
+        num_classes=args.num_classes,
+        split=args.data_split,
+        verbose=args.local_rank,
+        formatter_kwargs=args.formatter_kwargs,
+        dataset_cells=args.dataset_cells,
+        dataset_cells_eval=args.dataset_cells_eval,
+        labels_subdir=args.labels_subdir,
+        )
 
     args.num_classes = num_classes
     assert args.num_classes is not None
@@ -194,7 +201,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         _logger.info('Model {} created with classifier {}, param count: {}'.format( # pylint: disable=W1202
             safe_model_name(args.model),
             args.classifier,
-            sum([m.numel() for m in model.parameters()])),
+            sum(m.numel() for m in model.parameters())),
             )
 
     data_config = resolve_data_config(vars(args), model=model, verbose=args.local_rank == 0)
@@ -285,14 +292,18 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         _logger.info('Scheduled epochs: {} ({}-{})'.format(num_epochs - start_epoch, start_epoch, num_epochs - 1)) # pylint: disable=W1202
 
     # create the train and eval datasets
-    dataset_train = create_dataset(
-        parser_train or args.dataset,
-        root=args.data_dir, split=args.train_split, is_training=True,
-        batch_size=args.batch_size, repeats=args.epoch_repeats)
-    dataset_eval = create_dataset(
-        parser_eval or args.dataset,
-        root=args.data_dir, split=args.val_split, is_training=False,
-        batch_size=args.batch_size)
+    if isinstance(parser_train, SynthParser):
+        dataset_train = create_synth_dataset(parser_train, args.dataset)
+        dataset_eval = create_synth_dataset(parser_eval, args.dataset)
+    else:
+        dataset_train = create_dataset(
+            parser_train or args.dataset,
+            root=args.data_dir, split=args.train_split, is_training=True,
+            batch_size=args.batch_size, repeats=args.epoch_repeats)
+        dataset_eval = create_dataset(
+            parser_eval or args.dataset,
+            root=args.data_dir, split=args.val_split, is_training=False,
+            batch_size=args.batch_size)
 
     # setup mixup / cutmix
     collate_fn = None
@@ -450,11 +461,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
     if args.initial_log and args.local_rank == 0:
         if clean_pred is None:
-            raise ValueError('clean_pred cannot be None when doing --initial-log')
-
-        if args.read_from_tar:
-            _logger.warning('montage from --initial-log will not be created as '
-                            '--read-from-tar specified')
+            raise ValueError('clean_pred cannot be None when specifying --initial-log')
 
         initial_log(
             args, output_dir, loader_train, loader_eval, clean_pred,

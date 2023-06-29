@@ -17,6 +17,7 @@ from timm.data.loader import (
 from timm.data.loader import create_loader as timm_create_loader
 
 from .transforms import Resize, ResizePad
+from .synth_dataset import SynthDataset
 
 
 def fast_collate(batch):
@@ -183,15 +184,19 @@ def create_loader(
         re_count=re_count,
         re_num_splits=re_num_splits,
         separate=num_aug_splits > 0,
-    )
+        )
 
-    # Below adjusts to ResizePad.
-
+    # Below adjusts to ResizePad unless SynthDataset, as image will always have
+    # same size so no need to perform initial image resizing/padding
     nb_drop = 1 if is_training and not no_aug else 2
     del dataset.transform.transforms[:nb_drop]
-    dataset.transform.transforms.insert(
-        0, _get_new_resize_method(input_size, resize_method, interpolation),
-        )
+
+    if isinstance(dataset, SynthDataset): # synth dataset need input_size
+        setattr(dataset, 'image_size', (input_size[2], input_size[1]))
+    else:
+        dataset.transform.transforms.insert(
+            0, _get_new_resize_method(input_size, resize_method, interpolation),
+            )
 
     sampler = None
     if distributed and not isinstance(dataset, torch.utils.data.IterableDataset):

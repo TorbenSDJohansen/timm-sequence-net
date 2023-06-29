@@ -11,7 +11,11 @@ from typing import Union, List, Tuple
 
 import torch
 
-from timm.models.registry import _model_to_module
+try:
+    from timm.models.registry import _model_to_module
+except ImportError: # for newer versions of timm
+    from timm.models._registry import _model_to_module
+
 from timm.models import create_model as timm_create_model
 
 from .helpers import load_checkpoint
@@ -23,6 +27,7 @@ def _find_fe_constructor_args(name: str) -> set:
     timm (i.e. a feature extractor in this context), useful to identify which
     variables one can pass to constructor as part of **kwargs.
     '''
+    name = name.split('.')[0] # discard part related to weights of model
     module_name = _model_to_module[name]
     module = importlib.import_module(f'timm.models.{module_name}', package=None)
     parts = [getattr(module, x) for x in dir(module)]

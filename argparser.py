@@ -94,9 +94,9 @@ def construct_parser(): # pylint: disable=R0915
     parser.add_argument('--predict-folders', type=str, nargs='+', default=None,
                         help='Overwrite normal setup and predict on explicitly chosen folders. Tarballs (.tar.gz) allowed.')
     parser.add_argument('--predict-on-subfolders', default=False, action='store_true',
-                        help='Extend --predict-folders to subfolders of all folders.',)
+                        help='Extend --predict-folders to subfolders of all folders.')
     parser.add_argument('--keep-unpacked', default=False, action='store_true',
-                        help='When predicting on, e.g., tarballs, do not delete unpacked folders.',)
+                        help='When predicting on, e.g., tarballs, do not delete unpacked folders.')
 
     parser.add_argument('--train-split', metavar='NAME', default='train',
                         help='dataset train split (default: train)')
@@ -332,17 +332,16 @@ def construct_parser(): # pylint: disable=R0915
     parser.add_argument('--eval-plots-omit-most-occ', type=int, default=0,
                         help='Perform eval cer/acc and cov/acc plots with omitting most k common classes (of labels).')
     parser.add_argument('--evalset', default='test', type=str, # TODO remove and use --val-split instead? Needs to be ok w/ "train-split-0.05"-style
-                        help='How to construct evaluation data when training, e.g., "test" or "train-split-0.05" for 5% of training data.')  # TODO change "train-split-0.05" style to "--val-split test[:50%]" style, see https://github.com/rwightman/pytorch-image-models/discussions/973
+                        help='How to construct evaluation data when training, e.g., "test" or "train-split-0.05" for 5 percent of training data.')  # TODO change "train-split-0.05" style to "--val-split test[:50%]" style, see https://github.com/rwightman/pytorch-image-models/discussions/973
     parser.add_argument('--data-split', default=None, type=str, choices=['train', 'test', 'predict'],
                         help='Explicitly choose train/test/predict dataset. Default to appropriate (train to train, etc.)')
-    parser.add_argument('--formatter', default=None, type=str,
-                        help='Choose a formatter. Dataset default otherwise used if using a bdatasets dataset.')
+    parser.add_argument('--formatter', default='anyascii', type=str,
+                        help='Formatter to map labels from text to seq. of integers. Default: Any ASCII + æøåÆØÅ, with max. len. 40')
     parser.add_argument('--formatter-kwargs', default=None, type=str,
-                        help=(
-                            'Provide **kwargs for formatter construction, which is needed in some cases. ',
+                        help=' '.join((
+                            'Provide **kwargs for formatter construction, which is needed in some cases.',
                             'This should be provided in the form "kwarg1=XX:kwarg2=YY", i.e. : seperated.'
-                            )
-                        )
+                            )))
     parser.add_argument('--sqnet-version', type=str, default='v2', choices=['v1', 'v2'], # TODO raise depreated warning if v1
                         help='SequenceNet version to base sequence model on.')
     parser.add_argument('--skip-validate', action='store_true', default=False,
@@ -355,7 +354,8 @@ def construct_parser(): # pylint: disable=R0915
     parser.add_argument('--tl-from-input-size', type=int, nargs='+', default=None,
                         help='When using --initial-checkpoint and TL to other image size with ViT-style model, pass original input size to allow proper resizing of positional embedding.')
 
-    parser.add_argument('--read-from-tar', action='store_true', default=False)
+    parser.add_argument('--read-from-tar', action='store_true', default=False,
+                        help='Read images from .tar file "minipics.tar" instead of from folder "minipics/"')
 
     # TODO filetypes (perhaps see BYU projects, might be something there to grab)
 
