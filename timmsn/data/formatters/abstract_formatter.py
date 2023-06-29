@@ -15,7 +15,7 @@ class AbstractFormatter(abc.ABC):
     ''' Formatter base class.
     '''
     @abc.abstractmethod
-    def transform_label(self, raw_input: str) -> Union[np.ndarray[float], None]:
+    def transform_label(self, raw_input: str) -> Union[np.ndarray, None]:
         """
         Transform input string to 1d array of integers (represented as floats).
 
@@ -35,7 +35,7 @@ class AbstractFormatter(abc.ABC):
         ...
 
     @abc.abstractmethod
-    def clean_pred(self, raw_pred: np.ndarray[int], assert_consistency: bool = True) -> str:
+    def clean_pred(self, raw_pred: np.ndarray, assert_consistency: bool = True) -> str:
         """
         1d array of integers representing a prediction from a neural network.
 
