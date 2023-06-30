@@ -382,7 +382,7 @@ class SynthDatasetMosaic(SynthDataset):
 
 
 def create_synth_dataset(parser: SynthParser, dataset: str) -> SynthDataset:
-    if dataset.endswith('mosaic'):
+    if 'mosaic' in dataset:
         return SynthDatasetMosaic(parser)
 
     return SynthDataset(parser)
