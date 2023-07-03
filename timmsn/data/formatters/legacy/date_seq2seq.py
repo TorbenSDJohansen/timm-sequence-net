@@ -209,7 +209,7 @@ def clean_pred_dd_m_yyyy(raw_pred: np.ndarray, assert_consistency: bool = True) 
         assert max_bos < sep1
         # what to do otherwise? Also, currently discard all after min_eos
 
-        day = _clean_day(mod_pred[max_bos:sep1])
+        day = _clean_day(mod_pred[(max_bos + 1):sep1])
         month = _clean_month(mod_pred[(sep1 + 1):sep2])
         year = _clean_year(mod_pred[(sep2 + 1):min_eos])
     else:
