@@ -1,6 +1,5 @@
-# -*- coding: utf-8 -*-
 """
-@author: sa-tsdj
+@author: tsdj
 
 """
 
@@ -9,10 +8,11 @@ import math
 import warnings
 
 from functools import partial
-from typing import Callable, Dict, Iterable, List, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 import numpy as np
 
+from numpy.typing import NDArray
 from torch.utils import data
 
 has_imutils = False # pylint: disable=C0103
@@ -67,9 +67,9 @@ class AbstractMontageMaker:
             self,
             sample_size: int,
             im_shape: Tuple[int, int],
-            preds: np.ndarray = None,
-            seq_prob: np.ndarray = None,
-            targets: np.ndarray = None,
+            preds: Optional[NDArray[np.object_]] = None,
+            seq_prob: Optional[NDArray[np.float32 | np.float64]] = None,
+            targets: Optional[NDArray[np.object_]] = None,
             ):
         self.sample_size = sample_size
         self.im_shape = im_shape
@@ -163,11 +163,11 @@ class AbstractMontageMaker:
             labels.
 
         """
-        nb_images = np.prod(shape)
+        nb_images = np.prod(np.array(shape)) # explicit type cast for static analysis
 
         assert len(shape) == 2
 
-        idxs = np.random.choice(range(self.sample_size), nb_images, False)
+        idxs = np.random.choice(np.array(range(self.sample_size)), nb_images, False)
         prepared_images = self.prepare_images(idxs)
 
         montage = imutils.build_montages(
@@ -239,11 +239,11 @@ class AbstractMontageMaker:
 class MontageMakerFromFiles(AbstractMontageMaker):
     def __init__( # pylint: disable=R0913
             self,
-            files: np.ndarray,
-            im_shape: tuple,
-            preds: np.ndarray = None,
-            seq_prob: np.ndarray = None,
-            targets: np.ndarray = None,
+            files: NDArray[np.object_],
+            im_shape: Tuple[int, int],
+            preds: Optional[NDArray[np.object_]] = None,
+            seq_prob: Optional[NDArray[np.float32 | np.float64]] = None,
+            targets: Optional[NDArray[np.object_]] = None,
             ):
         super().__init__(
             sample_size=len(files),
@@ -261,11 +261,11 @@ class MontageMakerFromFiles(AbstractMontageMaker):
 class MontageMaker(MontageMakerFromFiles):
     def __init__( # pylint: disable=R0913
             self,
-            files: np.ndarray,
-            im_shape: tuple,
-            preds: np.ndarray = None,
-            seq_prob: np.ndarray = None,
-            targets: np.ndarray = None,
+            files: NDArray[np.object_],
+            im_shape: Tuple[int, int],
+            preds: Optional[NDArray[np.object_]] = None,
+            seq_prob: Optional[NDArray[np.float32 | np.float64]] = None,
+            targets: Optional[NDArray[np.object_]] = None,
             ):
         warning_str = '''
         Use of MontageMaker is depreceated and will be removed in a future
@@ -297,9 +297,9 @@ class MontageMakerFromDataset(AbstractMontageMaker):
             self,
             dataset: data.Dataset,
             im_shape: Tuple[int, int],
-            preds: np.ndarray = None,
-            seq_prob: np.ndarray = None,
-            targets: np.ndarray = None,
+            preds: Optional[NDArray[np.object_]] = None,
+            seq_prob: Optional[NDArray[np.float32 | np.float64]] = None,
+            targets: Optional[NDArray[np.object_]] = None,
             ):
         super().__init__(
             sample_size=len(dataset),
@@ -443,11 +443,11 @@ class MontageMakerFromSyntheticDatasetLoader(AbstractMontageMaker):
 def create_montage_maker(
         montage_maker_type: str,
         im_shape: Tuple[int, int],
-        files: np.ndarray = None,
-        dataset: data.Dataset = None,
-        loader: Iterable = None,
-        files_and_dataset_setup_args: Dict[str, np.ndarray] = None,
-        loader_setup_args: Dict[str, Callable] = None,
+        files: Optional[np.ndarray] = None,
+        dataset: Optional[data.Dataset] = None,
+        loader: Optional[Iterable] = None,
+        files_and_dataset_setup_args: Optional[Dict[str, NDArray]] = None,
+        loader_setup_args: Optional[Dict[str, Callable]] = None,
         ):
     """
     Helper function to create montage maker as based on whether parser/dataset

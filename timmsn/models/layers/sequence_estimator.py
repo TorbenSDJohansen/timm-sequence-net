@@ -1,10 +1,10 @@
-# -*- coding: utf-8 -*-
 """
-@author: sa-tsdj
+@author: tsdj
+
 """
 
 
-from typing import Union, List
+from typing import List, Optional, Tuple, Union
 
 from torch import nn, Tensor
 
@@ -27,7 +27,7 @@ class SequenceEstimator(nn.Module):
         self.fc_layers = nn.ModuleList(
             [nn.Linear(input_size, size) for size in output_sizes])
 
-    def forward(self, x): # pylint: disable=C0116, C0103
+    def forward(self, x) -> Tuple[Tensor, ...]: # pylint: disable=C0116, C0103
         x = [fc(x) for fc in self.fc_layers]
 
         if self.log_softmax:
@@ -46,7 +46,7 @@ class SequenceEstimatorDense(nn.Module):
             self,
             input_size: int,
             output_sizes: Union[int, List[int]],
-            seq_len: int = None,
+            seq_len: Optional[int] = None,
             ):
         super().__init__()
 
@@ -65,7 +65,7 @@ class SequenceEstimatorDense(nn.Module):
 
         self.head = nn.Linear(input_size, self.vocab_size * self.seq_len)
 
-    def forward(self, out):
+    def forward(self, out) -> Tensor:
         out = self.head(out)
         out = out.reshape(-1, self.vocab_size, self.seq_len) # TODO vocab as 2nd or third dimension? NOTE: will break ImageSeq2SeqAndMultiHead if change
 
@@ -126,7 +126,7 @@ class RecurrentCTCEstimator(nn.Module):
         self.fc_layer = nn.Linear(recurrent_out, num_classes)
         self.log_softmax = log_softmax
 
-    def forward(self, out): # pylint: disable=C0116
+    def forward(self, out) -> Tensor: # pylint: disable=C0116
         batch_size = out.shape[0]
         out = out.permute(0, 3, 2, 1)
         out = out.reshape(batch_size, -1, self.input_size)
@@ -175,7 +175,7 @@ class TransformerDecoder(nn.Module):
             target: Tensor,
             target_mask: Tensor,
             target_padding_mask: Tensor,
-            ):
+            ) -> Tensor:
         memory = memory.permute(1, 0, 2) # (B, Seq[target], Features) -> (Seq[target], B, Features)
         target = target.permute(1, 0) # (B, Seq[target]) -> (Seq[target], B)
 
@@ -196,7 +196,7 @@ class TransformerDecoder(nn.Module):
             target: Tensor,
             target_mask: Tensor,
             target_padding_mask: Tensor,
-            ):
+            ) -> Tensor:
         out = self.forward_features(memory, target, target_mask, target_padding_mask) # (Seq[target], B, Features)
         out = self.head(out) # (B, Seq[target], vocab_size)
 

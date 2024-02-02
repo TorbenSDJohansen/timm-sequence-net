@@ -4,7 +4,9 @@
 """
 
 
-from typing import Callable
+from typing import Callable, Dict
+
+import torch
 
 
 __all__ = [
@@ -14,7 +16,8 @@ __all__ = [
     'register_classifier',
     ]
 
-_CLASSIFIER_ENTRYPOINTS = {}  # mapping of classifier names to entrypoint fns
+# Mapping of classifier names to entrypoint fns
+_CLASSIFIER_ENTRYPOINTS: Dict[str, Callable[..., torch.nn.Module]] = {}
 
 def register_classifier(func: Callable):
     ''' Use @ decorator to add a classifier.

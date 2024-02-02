@@ -27,9 +27,10 @@ git clone https://github.com/TorbenSDJohansen/timm-sequence-net
 
 Then prepare an environment (here using conda and the name `timmsn`):
 ```
-conda create -n timmsn numpy pandas pillow scikit-learn opencv matplotlib pyyaml
+conda create -n timmsn python=3.11
 conda activate timmsn
-conda install pytorch torchvision torchaudio cudatoolkit=11.3 -c pytorch
+conda install pytorch torchvision torchaudio pytorch-cuda=12.1 -c pytorch -c
+conda install numpy pandas pillow scikit-learn opencv matplotlib pyyaml
 pip install imutils timm
 ```
 

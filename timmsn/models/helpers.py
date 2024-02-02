@@ -1,6 +1,6 @@
-# -*- coding: utf-8 -*-
 """
-@author: sa-tsdj
+@author: tsdj
+
 """
 
 
@@ -8,7 +8,7 @@ import os
 import collections
 import functools
 
-from typing import Tuple, List
+from typing import List, Optional, Tuple
 
 import torch
 
@@ -32,7 +32,10 @@ def rgetattr(obj, attr, *args):
     return functools.reduce(_getattr, [obj] + attr.split('.'))
 
 
-def _trim_state_dict(state_dict: collections.OrderedDict, to_drop: list):
+def _trim_state_dict(state_dict: collections.OrderedDict, to_drop: List[str]):
+    ''' Remove elements from state dict in-place.
+
+    '''
     state_dict_keys = list(state_dict.keys())
 
     for module_to_drop in to_drop:
@@ -50,8 +53,8 @@ def _trim_state_dict(state_dict: collections.OrderedDict, to_drop: list):
 def resize_pos_embed(
         posemb: Tensor,
         num_prefix_tokens: int,
-        gs_old: Tuple[int],
-        gs_new: Tuple[int],
+        gs_old: Tuple[int, int],
+        gs_new: Tuple[int, int],
         ):
     print('Resize position embedding grid-size from {} to {}'.format(gs_old, gs_new))
     posemb_prefix, posemb_grid = posemb[:, :num_prefix_tokens], posemb[0, num_prefix_tokens:]
@@ -66,12 +69,12 @@ def resize_pos_embed(
 
 
 def load_checkpoint(
-        model,
+        model: torch.nn.Module,
         checkpoint_path: str,
         use_ema: bool = False,
         strict: bool = True,
-        to_drop: list = None,
-        tl_from_input_size: List[int] = None,
+        to_drop: Optional[List[str]] = None,
+        tl_from_input_size: Optional[List[int]] = None,
         ):
     if os.path.splitext(checkpoint_path)[-1].lower() in ('.npz', '.npy'):
         assert to_drop is None, 'cannot partly drop modules from loading numpy checkpoint'

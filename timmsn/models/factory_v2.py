@@ -1,13 +1,13 @@
-# -*- coding: utf-8 -*-
 """
 @author: sa-tsdj
+
 """
 
 
 import importlib
 import inspect
 
-from typing import Union, List, Tuple
+from typing import List, Optional, Set, Tuple, Union
 
 import torch
 
@@ -22,7 +22,7 @@ from .helpers import load_checkpoint
 from .registry import is_classifier, list_classifiers, classifier_entrypoint
 
 
-def _find_fe_constructor_args(name: str) -> set:
+def _find_fe_constructor_args(name: str) -> Set[str]:
     ''' Very "hacky" method to obtain the **kwargs passable to a model from
     timm (i.e. a feature extractor in this context), useful to identify which
     variables one can pass to constructor as part of **kwargs.
@@ -48,16 +48,16 @@ def create_model_v2(
         feature_extractor_name: str,
         image_size: Union[List[int], Tuple[int]],
         classifier_name: str,
-        tl_from_input_size: List[int] = None,
+        tl_from_input_size: Optional[List[int]] = None,
         sqnet_version: str = 'v2',
         pretrained=False,
-        checkpoint_path='',
+        checkpoint_path: str = '',
         scriptable=None,
         exportable=None,
         no_jit=None,
         drop_modules=None,
         **kwargs,
-    ):
+    ) -> torch.nn.Module:
     if sqnet_version == 'v1': # TODO perhaps also not allow v2?
         raise ValueError('create_model_v2 does not support depreceated v1 models')
 

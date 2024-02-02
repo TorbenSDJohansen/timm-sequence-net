@@ -1,6 +1,5 @@
-# -*- coding: utf-8 -*-
 """
-@author: sa-tsdj
+@author: tsdj
 
 SequenceNet-like parser to prepare data.
 
@@ -13,10 +12,11 @@ import shutil
 import tarfile
 import types
 
-from typing import Any, Dict, List, Union, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple, TypeAlias, Union
 
 import numpy as np
 
+from numpy.typing import NDArray
 from torch.utils.data import get_worker_info
 
 try:
@@ -38,11 +38,18 @@ except ImportError:
     pass
 
 
+SplitSample: TypeAlias = Union[
+    Tuple[NDArray, NDArray],
+    Tuple[NDArray, None],
+    Tuple[None, NDArray],
+    List[NDArray], # this is needed to appease `train_test_split`
+    ]
+
 def split_sample(
-        labels: np.ndarray,
+        labels: NDArray,
         val_size: Union[int, float],
         seed: int = 1,
-        ) -> Tuple[np.ndarray, np.ndarray]:
+        ) -> SplitSample:
     ''' Split based on integer or float.
     '''
 
@@ -56,7 +63,7 @@ def split_sample(
 
 
 class ParserSequenceNet(Parser):
-    def __init__(self, samples: np.ndarray, nb_dropped: int = None):
+    def __init__(self, samples: NDArray, nb_dropped: Optional[int] = None):
         super().__init__()
         self.samples = samples
         self.nb_dropped = nb_dropped
@@ -84,9 +91,9 @@ class ParserSequenceNet(Parser):
 
     @staticmethod
     def _instantiate_labels(
-            labels_raw: np.ndarray,
+            labels_raw: NDArray,
             transform_to_label: types.FunctionType,
-        ) -> np.ndarray:
+        ) -> Tuple[NDArray, int]:
         ''' This method instantiates the labels by loading and transforming
         them from raw sequences to lists of floats.
         '''
@@ -129,8 +136,8 @@ class ParserTar(ParserSequenceNet):
     def __init__(
             self,
             samples: np.ndarray,
-            tar: Union[str, os.PathLike], # or ParserTar
-            nb_dropped: int = None,
+            tar: Union[str, os.PathLike, 'ParserTar'],
+            nb_dropped: Optional[int] = None,
             ):
         super().__init__(samples, nb_dropped)
 
@@ -178,7 +185,7 @@ class ParserTar(ParserSequenceNet):
             cls,
             labels_raw: np.ndarray,
             transform_to_label: types.FunctionType,
-            tar: Union[str, os.PathLike], # or ParserTar
+            tar: Union[str, os.PathLike, 'ParserTar'],
             verbose: int = 0,
             split: Union[int, float] = 0.,
         ):
@@ -204,7 +211,7 @@ class ParserTarPredict(Parser):
     def __init__(
             self,
             files: np.ndarray,
-            tar: Union[str, os.PathLike], # or ParserTar
+            tar: Union[str, os.PathLike, 'ParserTar'],
             ):
         super().__init__()
 
@@ -242,7 +249,7 @@ class ParserTarPredict(Parser):
     def __len__(self):
         return len(self.files)
 
-    def _filename(self, index, basename=False, absolute=False):
+    def _filename(self, index: int, basename=False, absolute=False):
         filename = self.files[index]
         if basename:
             filename = os.path.basename(filename)
@@ -279,7 +286,7 @@ class ParserSequenceNetPredict(Parser):
     def __len__(self):
         return len(self.files)
 
-    def _filename(self, index, basename=False, absolute=False):
+    def _filename(self, index: int, basename=False, absolute=False):
         filename = self.files[index]
         if basename:
             filename = os.path.basename(filename)
@@ -296,7 +303,7 @@ class ParserSequenceNetPredict(Parser):
 
 def setup_formatter(
         formatter_name: str,
-        formatter_kwargs: Union[List[str], None],
+        formatter_kwargs: Union[str, None],
         verbose: int,
         ):
     kwargs = {}
@@ -325,11 +332,11 @@ def setup_formatter(
 
 
 def _setup_sqnet_train_eval_parsers(
-        data_info: dict,
+        data_info: Dict[str, Any],
         evalset: str,
         verbose: int,
-        data_info_test: Union[str, None] = None,
-        ):
+        data_info_test: Union[Dict[str, Any], None] = None,
+        ) -> Tuple[ParserSequenceNet, ParserSequenceNet]:
     labels_raw_train = prepare_labels(
         cells=data_info['cells'],
         root_labels=data_info['root_labels'],
@@ -364,7 +371,7 @@ def _setup_sqnet_train_eval_parsers(
     return parser_train, parser_eval
 
 
-def _setup_sqnet_test_parser(data_info: dict, verbose: int):
+def _setup_sqnet_test_parser(data_info: dict, verbose: int) -> ParserSequenceNet:
     labels_raw_test = prepare_labels(
         cells=data_info['cells'],
         root_labels=data_info['root_labels'],
@@ -382,8 +389,11 @@ def _setup_sqnet_test_parser(data_info: dict, verbose: int):
 
 def _setup_sqnet_predict_parser(
         data_info: dict,
-        filetypes: Union[str, Tuple[str]] = ('jpg', 'jpeg', 'png'),
+        filetypes: Optional[Union[str, List[str]]] = None,
         ):
+    if filetypes is None:
+        filetypes = ['jpg', 'jpeg', 'png']
+
     files = prepare_fnames(
         cells=data_info['cells'],
         root_images=data_info['root_images'],
@@ -400,7 +410,7 @@ def _locate_data(
         split: str,
         dataset: Union[str, List[str]],
         structure: str,
-        cells_subset: Union[List[str], None] = None,
+        cells_subset: Optional[List[str]] = None,
         labels_subdir: Union[str, List[str]] = '',
         ) -> dict:
     if isinstance(dataset, str):
@@ -435,11 +445,11 @@ def _locate_data(
         cells = [os.path.splitext(x)[0] for x in cells_labels]
 
         if cells_subset is not None:
-            cells_subset = set(cells_subset)
-            assert cells_subset.issubset(set(cells)), f'requested "{cells_subset}", "{cells}" available'
+            cells_subset_set = set(cells_subset)
+            assert cells_subset_set.issubset(set(cells)), f'requested "{cells_subset_set}", "{cells}" available'
             # cells = cells_subset not used to ensure same sorting regardless
             # of order of args for --dataset-cells
-            cells = [x for x in cells if x in cells_subset]
+            cells = [x for x in cells if x in cells_subset_set]
 
         assert set(cells).issubset(cells_images), set(cells) - cells_images
 
@@ -664,9 +674,9 @@ def locate_data_tarball(
         dataset: str,
         structure: str,
         tar_names: List[str],
-        cells_subset: Union[List[str], None] = None,
+        cells_subset: Optional[List[str]] = None,
         labels_subdir: Union[str, List[str]] = '',
-        ) -> Dict[str, str]:
+        ) -> Dict[str, Union[str, List[Tuple[str, str]]]]:
     if not isinstance(dataset, str):
         raise ValueError(f'dataset must be str, god {dataset}')
 
@@ -688,14 +698,14 @@ def locate_data_tarball(
     cells_images = set(os.path.dirname(x) for x in tar_names) - set([''])
 
     if cells_subset is not None:
-        cells_subset = set(cells_subset)
+        cells_subset_set = set(cells_subset)
 
-        if not cells_subset.issubset(set(cells_labels)):
-            raise ValueError(f'requested "{cells_subset}", but only "{cells_labels}" available (for labels)')
+        if not cells_subset_set.issubset(set(cells_labels)):
+            raise ValueError(f'requested "{cells_subset_set}", but only "{cells_labels}" available (for labels)')
 
         # cells = cells_subset not used to ensure same sorting regardless
         # of order of args for --dataset-cells
-        cells_labels = [x for x in cells_labels if x in cells_subset]
+        cells_labels = [x for x in cells_labels if x in cells_subset_set]
 
     if not set(cells_labels).issubset(cells_images):
         raise ValueError(f'requested "{cells_subset}", but only "{cells_images}" available (for images)')
@@ -723,8 +733,8 @@ def locate_predict_data_tarball(
 def setup_tarball_train_eval_parsers(
         data_info: Dict[str, Any],
         evalset: str,
-        tarball: Union[str, os.PathLike],
-        tar_names: List[Union[str, os.PathLike]],
+        tarball: str,
+        tar_names: List[str],
         verbose: int = 0,
         data_info_test: Union[str, None] = None,
         ):
@@ -794,8 +804,11 @@ def setup_tarball_predict_parser(
         data_info: dict,
         tarball: Union[str, os.PathLike],
         tar_names: List[Union[str, os.PathLike]],
-        filetypes: Union[str, Tuple[str]] = ('jpg', 'jpeg', 'png'),
+        filetypes: Optional[Union[str, List[str]]] = None,
         ):
+    if filetypes is None:
+        filetypes = ['jpg', 'jpeg', 'png']
+
     files = prepare_fnames_tarball(
         cells=data_info['cells'],
         tar_names=tar_names,

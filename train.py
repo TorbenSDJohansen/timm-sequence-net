@@ -1,6 +1,6 @@
-#!/usr/bin/env python3
 """
-@author: sa-tsdj
+@author: tsdj
+
 """
 
 
@@ -89,10 +89,10 @@ try:
 except AttributeError:
     pass
 
+has_wandb = True # pylint: disable=C0103
 try:
     # want to do import to set has_wandb even if not used directly
     import wandb # pylint: disable=W0611
-    has_wandb = True # pylint: disable=C0103
 except ImportError:
     has_wandb = False # pylint: disable=C0103
 
@@ -170,7 +170,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     # checkpoint and then overwriting with resume checkpoint.
     if args.resume:
         args.pretrained = False
-        args.initial_checkpoint = False
+        args.initial_checkpoint = ''
     elif args.initial_checkpoint: # And no sense 2x load here either
         args.pretrained = False
 
@@ -428,7 +428,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     best_metric = None
     best_epoch = None
     saver = None
-    output_dir = None
+    output_dir = ''
     if args.rank == 0:
         if args.experiment:
             exp_name = args.experiment

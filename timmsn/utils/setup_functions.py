@@ -8,7 +8,7 @@ Script to contain a few simple functions to avoid code copying between scripts.
 
 import os
 
-from typing import Dict, List, Set, Tuple, Union
+from typing import Dict, List, Optional, Set, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -16,7 +16,7 @@ import pandas as pd
 
 ALLOWED_FILETYPES = {'.npy', '.csv'}
 
-def load_label_file(file: Union[str, os.PathLike]) -> np.ndarray:
+def load_label_file(file: str) -> np.ndarray:
     if file[-4:] == '.npy':
         return np.load(file, allow_pickle=True)
     if file[-4:] == '.csv':
@@ -212,7 +212,11 @@ def prepare_labels_tarball(
     return labels_merged
 
 
-def prepare_fnames(cells: list, root_images: str, filetypes: str or tuple = None) -> np.ndarray:
+def prepare_fnames(
+        cells: List[str], 
+        root_images: str, 
+        filetypes: Optional[Union[str, List[str]]] = None,
+        ) -> np.ndarray:
     """
     Prepares an array of image file names to be used for, for example,
     prediction from models.
@@ -227,7 +231,7 @@ def prepare_fnames(cells: list, root_images: str, filetypes: str or tuple = None
     root_images : str
         The directory containing all the image folders. Images can be any
         standard type (.png, .jpg, etc.).
-    filetypes : str or tuple, optional
+    filetypes : str or List[str], optional
         An optional option to filter files from a folder. Only file types
         matching those specified by `filetypes` are kept. The default is None.
 
@@ -255,7 +259,7 @@ def prepare_fnames(cells: list, root_images: str, filetypes: str or tuple = None
 
     if filetypes is not None:
         if isinstance(filetypes, str):
-            filetypes = (filetypes,)
+            filetypes = [filetypes]
         else:
             assert isinstance(filetypes, tuple)
 
@@ -277,7 +281,7 @@ def prepare_fnames(cells: list, root_images: str, filetypes: str or tuple = None
 def prepare_fnames_tarball(
         cells: List[Tuple[Union[str, os.PathLike], str]],
         tar_names: List[Union[str, os.PathLike]],
-        filetypes: Union[str, Tuple[str, str]] = None,
+        filetypes: Optional[Union[str, List[str]]] = None,
         ) -> np.ndarray:
     cells = cells.copy()
 

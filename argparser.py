@@ -387,7 +387,7 @@ def _search_config(parser: argparse.ArgumentParser) -> str:
     return ''
 
 
-def _load_defaults_from_config(config: str, parser: argparse.Namespace):
+def _load_defaults_from_config(config: str, parser: argparse.ArgumentParser):
     with open(config, 'r') as f: # pylint: disable=C0103, W1514
         cfg = yaml.safe_load(f)
         parser.set_defaults(**cfg)

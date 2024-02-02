@@ -1,6 +1,6 @@
-# -*- coding: utf-8 -*-
 """
-@author: sa-tsdj
+@author: tsdj
+
 """
 
 
@@ -10,7 +10,7 @@ import argparse
 import pathlib
 import hashlib
 
-from typing import Union, Iterable, Callable
+from typing import Callable, Iterable, Optional, Union
 from collections import OrderedDict
 
 import torchvision
@@ -37,7 +37,7 @@ def initial_log(
         loader_eval: Iterable,
         clean_pred: Callable,
         log_wandb: bool = False,
-        mixup_fn: Callable = None,
+        mixup_fn: Optional[Callable] = None,
         ):
     ''' Perform small initial log of batch of train images, batch of eval
     images, and montage of train images with labels.
@@ -63,7 +63,7 @@ def initial_log(
     if has_cv2:
         montage_maker = create_montage_maker(
             montage_maker_type='initial-log',
-            im_shape=tuple(args.input_size[-2:][::-1]),
+            im_shape=(args.input_size[2], args.input_size[1]), # TODO verify equivalent to tuple(args.input_size[-2:][::-1]),
             dataset=loader_train.dataset,
             loader_setup_args={'clean_pred': clean_pred},
             )
@@ -80,7 +80,7 @@ def initial_log(
             }
 
         if montage is not None:
-            info['montage'] = montage
+            info['montage'] = wandb.Image(montage) # TODO verify cast possible
 
         wandb.log(info)
 
@@ -102,8 +102,8 @@ def update_summary(epoch, metrics, filename, write_header=False, log_wandb=False
 
 
 def pathhash(output_dir: str, target_len: int = 20):
-    output_dir = os.path.normpath(output_dir).split(os.path.sep)
-    output_dir = ''.join(output_dir)
+    output_dir_elements = os.path.normpath(output_dir).split(os.path.sep)
+    output_dir = ''.join(output_dir_elements)
 
     abbrev = hashlib.sha256(output_dir.encode()).hexdigest()
 
@@ -132,5 +132,5 @@ def wandb_init(
         name=name,
         dir=_dir,
         resume=resume,
-        config=config,
+        config=config.__dict__, # TODO verify castable to dict
         )

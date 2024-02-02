@@ -1,6 +1,6 @@
-# -*- coding: utf-8 -*-
 """
-@author: sa-tsdj
+@author: tsdj
+
 """
 
 
@@ -25,9 +25,9 @@ class ImageSeq2Seq(nn.Module):
             self,
             feature_extractor: nn.Module,
             num_classes: List[int],
-            num_decoder_layers: Optional[int] = 3,
-            num_decoder_heads: Optional[int] = 8,
-            dim_feedforward: Optional[int] = 512,
+            num_decoder_layers: int = 3,
+            num_decoder_heads: int = 8,
+            dim_feedforward: int = 512,
             drop_rate: Optional[float] = None,
             ):
         super().__init__()
@@ -48,7 +48,7 @@ class ImageSeq2Seq(nn.Module):
             dropout=self.drop_rate,
             )
 
-    def encode(self, image: Tensor): # encoder pass, pylint: disable=C0116
+    def encode(self, image: Tensor) -> Tensor: # encoder pass, pylint: disable=C0116
         return self.encoder.forward_features(image)
 
     def decode( # decoder pass with classification, pylint: disable=C0116
@@ -57,7 +57,7 @@ class ImageSeq2Seq(nn.Module):
             target: Tensor,
             target_mask: Tensor,
             target_padding_mask: Tensor,
-            ):
+            ) -> Tensor:
         return self.decoder(memory, target, target_mask, target_padding_mask)
 
     def decoder_features( # decoder pass without classification, pylint: disable=C0116
@@ -66,7 +66,7 @@ class ImageSeq2Seq(nn.Module):
             target: Tensor,
             target_mask: Tensor,
             target_padding_mask: Tensor,
-            ):
+            ) -> Tensor:
         decoded_features = self.decoder.forward_features(
             memory, target, target_mask, target_padding_mask,
             )
@@ -79,7 +79,7 @@ class ImageSeq2Seq(nn.Module):
             target: Tensor,
             target_mask: Tensor,
             target_padding_mask: Tensor,
-            ):
+            ) -> Tensor:
         memory = self.encode(image)
         decoded_features = self.decoder_features(
             memory, target, target_mask, target_padding_mask,
@@ -93,7 +93,7 @@ class ImageSeq2Seq(nn.Module):
             target: Tensor,
             target_mask: Tensor,
             target_padding_mask: Tensor,
-            ):
+            ) -> Tensor:
         memory = self.encode(image)
         out = self.decode(memory, target, target_mask, target_padding_mask)
 
@@ -104,7 +104,7 @@ class ImageConv2Seq(ImageSeq2Seq):
     ''' Use when encoder is a convolutional network and thus the forward
     features method returns shape [B, C, H, W]
     '''
-    def encode(self, image: Tensor): # encoder pass, pylint: disable=C0116
+    def encode(self, image: Tensor) -> Tensor: # encoder pass, pylint: disable=C0116
         out = self.encoder.forward_features(image)
         out = out.flatten(2).transpose(1, 2)
 
@@ -114,7 +114,7 @@ class ImageConv2Seq(ImageSeq2Seq):
 class ImageSeq2SeqAndMultiHead(ImageSeq2Seq):
     def __init__(
             self,
-            mask_pq: Optional[Union[List[float], Tuple[float]]] = None,
+            mask_pq: Optional[Tuple[float, float]] = None,
             **kwargs):
         super().__init__(**kwargs)
         self.multi_head = SequenceEstimatorDense(
@@ -133,7 +133,7 @@ class ImageSeq2SeqAndMultiHead(ImageSeq2Seq):
             self.mask_transformer, self.mask_mh = None, None
 
     @property
-    def weights(self):
+    def weights(self) -> Tensor:
         return torch.sigmoid(self._weights.detach()) # pylint: disable=E1101
 
     def feature_extractor_forward_head(self, x: Tensor) -> Tensor: # pylint: disable=C0103, C0116
@@ -162,8 +162,8 @@ class ImageSeq2SeqAndMultiHead(ImageSeq2Seq):
                 out_x=out_transformer,
                 out_y=out_mh,
                 weights=weights,
-                mask_prob_x=self.mask_transformer,
-                mask_prob_y=self.mask_mh,
+                mask_prob_x=self.mask_transformer, # we know not None here
+                mask_prob_y=self.mask_mh, # we know not None here
                 )
         else:
             out = out_transformer * weights + out_mh * (1 - weights)
@@ -179,7 +179,7 @@ def seq2seq_l1_h8_512(
         num_classes: List[int],
         drop_rate: Optional[float] = None,
         **kwargs, # pylint: disable=W0613
-        ):
+        ) -> nn.Module:
     return ImageSeq2Seq(
         feature_extractor=feature_extractor,
         num_classes=num_classes,
@@ -196,7 +196,7 @@ def seq2seq_l2_h8_512(
         num_classes: List[int],
         drop_rate: Optional[float] = None,
         **kwargs, # pylint: disable=W0613
-        ):
+        ) -> nn.Module:
     return ImageSeq2Seq(
         feature_extractor=feature_extractor,
         num_classes=num_classes,
@@ -213,7 +213,7 @@ def seq2seq_l3_h8_512(
         num_classes: List[int],
         drop_rate: Optional[float] = None,
         **kwargs, # pylint: disable=W0613
-        ):
+        ) -> nn.Module:
     return ImageSeq2Seq(
         feature_extractor=feature_extractor,
         num_classes=num_classes,
@@ -230,7 +230,7 @@ def conv2seq_l3_h8_512(
         num_classes: List[int],
         drop_rate: Optional[float] = None,
         **kwargs, # pylint: disable=W0613
-        ):
+        ) -> nn.Module:
     return ImageConv2Seq(
         feature_extractor=feature_extractor,
         num_classes=num_classes,
@@ -247,7 +247,7 @@ def seq2seq_mh_mix(
         num_classes: List[int],
         drop_rate: Optional[float] = None,
         **kwargs, # pylint: disable=W0613
-        ):
+        ) -> nn.Module:
     return ImageSeq2SeqAndMultiHead(
         feature_extractor=feature_extractor,
         num_classes=num_classes,
@@ -264,7 +264,7 @@ def seq2seq_mh_mix_mask25(
         num_classes: List[int],
         drop_rate: Optional[float] = None,
         **kwargs, # pylint: disable=W0613
-        ):
+        ) -> nn.Module:
     return ImageSeq2SeqAndMultiHead(
         mask_pq=(0.25, 0.25),
         feature_extractor=feature_extractor,
