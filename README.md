@@ -75,7 +75,7 @@ python evaluate.py ^
 
 To use the model to transcribe images in some folder `path/to/new/images` run the following command:
 ```
-python evaluate.py ^
+python predict.py ^
 --config path/to/output/folder/EXPERIMENT-FOLDER-NAME/args.yaml ^
 --checkpoint path/to/output/folder/EXPERIMENT-FOLDER-NAME/last.pth.tar ^
 --output path/to/transcription/output ^
