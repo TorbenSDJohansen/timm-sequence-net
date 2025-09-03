@@ -354,8 +354,6 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
     # setup checkpoint saver and eval metric tracking
     eval_metric = 'eval_' + args.eval_metric
-    best_metric = None
-    best_epoch = None
     saver = None
     output_dir = ''
 
@@ -445,9 +443,6 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
 
     # TODO maybe add a save upon completion -- currently we could miss some steps if
     # total number of steps is not divisible by `save_interval`
-
-    if best_metric is not None:
-        _logger.info('*** Best metric: {0} (epoch {1})'.format(best_metric, best_epoch)) # pylint: disable=W1202
 
 
 if __name__ == '__main__':

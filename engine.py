@@ -308,6 +308,7 @@ def train_one_epoch_minimal( # pylint: disable=R0913, R0914, R0912, R0915, C0116
                 local_rank=local_rank,
                 log_interval=log_interval,
             )
+            model.train()
 
             metrics = OrderedDict([
                 ('train_loss', losses_m.avg),
@@ -320,7 +321,7 @@ def train_one_epoch_minimal( # pylint: disable=R0913, R0914, R0912, R0915, C0116
             fname_summary = os.path.join(output_dir, 'summary.csv')
             update_summary(
                 epoch=current_step, # TODO allow this to use step as name -- but will break old logs -- maybe new version? Or handle w/ args
-                metrics=eval_metrics,
+                metrics=metrics,
                 filename=fname_summary,
                 write_header=not os.path.isfile(fname_summary),
                 log_wandb=log_wandb,
