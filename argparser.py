@@ -359,6 +359,10 @@ def construct_parser(): # pylint: disable=R0915
 
     # TODO filetypes (perhaps see BYU projects, might be something there to grab)
 
+    # Step-based training settings
+    parser.add_argument('--eval-interval', type=int, default=1000, help='Number of steps between calculating and logging validation performance')
+    parser.add_argument('--save-interval', type=int, default=1000, help='Number of steps between saving model')
+
     return config_parser, parser
 
 

@@ -116,7 +116,9 @@ def prepare_labels(cells: list, root_labels: str, root_images: str) -> np.ndarra
 
     labels_info = _get_labels_info(cells, root_labels, root_images)
 
-    for value in labels_info.values():
+    for i, value in enumerate(labels_info.values(), start=1):
+        print(f'Scanning folder {i} of {len(labels_info)} ({value["image_dir"]})')
+
         value['array'] = _remove_labels_with_no_image(
             image_dir=value['image_dir'],
             labels=load_label_file(value['labels']),
@@ -124,9 +126,11 @@ def prepare_labels(cells: list, root_labels: str, root_images: str) -> np.ndarra
         value['array'][:, 0] = [
             ''.join((value['image_dir'], f)) for f in value['array'][:, 0]
             ] # add path
+
     labels_merged = np.concatenate(
         [value['array'] for value in labels_info.values()]
         )
+
     return labels_merged
 
 
@@ -213,8 +217,8 @@ def prepare_labels_tarball(
 
 
 def prepare_fnames(
-        cells: List[str], 
-        root_images: str, 
+        cells: List[str],
+        root_images: str,
         filetypes: Optional[Union[str, List[str]]] = None,
         ) -> np.ndarray:
     """
@@ -261,7 +265,7 @@ def prepare_fnames(
         if isinstance(filetypes, str):
             filetypes = [filetypes]
         else:
-            assert isinstance(filetypes, tuple)
+            assert isinstance(filetypes, (list, tuple))
 
         for key, value in image_files.items():
             image_files[key] = [x for x in value if x.split('.')[-1] in filetypes]
@@ -279,9 +283,9 @@ def prepare_fnames(
 
 
 def prepare_fnames_tarball(
-        cells: List[Tuple[Union[str, os.PathLike], str]],
+        cells: list[tuple[str | os.PathLike, str]],
         tar_names: List[Union[str, os.PathLike]],
-        filetypes: Optional[Union[str, List[str]]] = None,
+        filetypes: str | list[str] | None = None,
         ) -> np.ndarray:
     cells = cells.copy()
 

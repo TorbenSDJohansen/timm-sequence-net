@@ -23,9 +23,13 @@ from timm.utils import (
     AverageMeter,
     dispatch_clip_grad,
     reduce_tensor,
-    )
+    CheckpointSaver,
+)
 
-from timmsn.utils import create_mask
+from timmsn.utils import (
+    create_mask,
+    update_summary,
+)
 from timmsn.data.formatters.constants import PAD_IDX
 
 
@@ -167,6 +171,169 @@ def train_one_epoch( # pylint: disable=R0913, R0914, R0912, R0915, C0116
         ])
 
 
+def train_one_epoch_minimal( # pylint: disable=R0913, R0914, R0912, R0915, C0116
+        current_step: int,
+        model: torch.nn.Module,
+        loader_train: Iterable,
+        optimizer: torch.optim.Optimizer,
+        loss_fn: torch.nn.Module,
+        logger: logging.Logger,
+        lr_scheduler=None,
+        loader_eval: Iterable | None = None,
+        accuracy_fn: Callable | None = None,
+        validate_loss_fn: torch.nn.Module | None = None,
+        output_dir: str | os.PathLike | None = None,
+        log_wandb: bool = False,
+        saver: CheckpointSaver | None = None,
+        amp_autocast=suppress,
+        loss_scaler=None,
+        model_ema=None,
+        prefetcher: bool = False,
+        channels_last: bool = False,
+        seq2seq: bool = False,
+        distributed: bool = False,
+        world_size: int = 1,
+        local_rank: int = 0,
+        clip_grad: None | float = None,
+        clip_mode: str = 'norm',
+        log_interval: int = 50,
+        save_interval: int = 1000,
+        eval_interval: int = 1000,
+        ):
+    second_order = hasattr(optimizer, 'is_second_order') and optimizer.is_second_order
+    batch_time_m = AverageMeter()
+    data_time_m = AverageMeter()
+    losses_m = AverageMeter()
+
+    model.train()
+
+    end = time.time()
+    last_idx = len(loader_train) - 1
+
+    for batch_idx, (input, target) in enumerate(loader_train): # pylint: disable=W0622
+        last_batch = batch_idx == last_idx
+        data_time_m.update(time.time() - end)
+        if not prefetcher:
+            input, target = input.cuda(), target.cuda()
+
+        if channels_last:
+            input = input.contiguous(memory_format=torch.channels_last) # pylint: disable=E1101
+
+        with amp_autocast():
+            if seq2seq:
+                # TODO perhaps add kwargs and pass on that is empty if not seq2seq
+                # Note how the first token of each sequence (BoS) is not incldued.
+
+                target_input = target[:, :-1]
+                target_mask, target_padding_mask = create_mask(target_input, PAD_IDX, 'cuda')
+                output = model(input, target_input, target_mask, target_padding_mask)
+            else:
+                output = model(input)
+
+            loss = loss_fn(output, target)
+
+        if not distributed:
+            losses_m.update(loss.item(), input.size(0))
+
+        optimizer.zero_grad()
+        if loss_scaler is not None:
+            loss_scaler(
+                loss, optimizer,
+                clip_grad=clip_grad, clip_mode=clip_mode,
+                parameters=model_parameters(model, exclude_head='agc' in clip_mode),
+                create_graph=second_order,
+            )
+        else:
+            loss.backward(create_graph=second_order)
+            if clip_grad is not None:
+                dispatch_clip_grad(
+                    model_parameters(model, exclude_head='agc' in clip_mode),
+                    value=clip_grad, mode=clip_mode,
+                )
+            optimizer.step()
+
+        if model_ema is not None:
+            model_ema.update(model)
+
+        torch.cuda.synchronize()
+        current_step += 1
+
+        batch_time_m.update(time.time() - end)
+        if last_batch or batch_idx % log_interval == 0:
+            lrl = [param_group['lr'] for param_group in optimizer.param_groups]
+            lr = sum(lrl) / len(lrl) # pylint: disable=C0103
+
+            if distributed:
+                reduced_loss = reduce_tensor(loss.data, world_size)
+                losses_m.update(reduced_loss.item(), input.size(0))
+
+            if local_rank == 0:
+                logger.info(
+                    'Train: {} [{:>4d}/{} ({:>3.0f}%)]  '
+                    'Loss: {loss.val:>9.6f} ({loss.avg:>6.4f})  '
+                    'Time: {batch_time.val:.3f}s, {rate:>7.2f}/s  '
+                    '({batch_time.avg:.3f}s, {rate_avg:>7.2f}/s)  '
+                    'LR: {lr:.3e}  '
+                    'Data: {data_time.val:.3f} ({data_time.avg:.3f})'.format(
+                        current_step,
+                        batch_idx, last_idx,
+                        100. * batch_idx / last_idx,
+                        loss=losses_m,
+                        batch_time=batch_time_m,
+                        rate=input.size(0) * world_size / batch_time_m.val,
+                        rate_avg=input.size(0) * world_size / batch_time_m.avg,
+                        lr=lr,
+                        data_time=data_time_m)
+                )
+
+        if lr_scheduler is not None:
+            lr_scheduler.step_update(num_updates=current_step, metric=losses_m.avg)
+
+        if saver is not None and current_step % save_interval == 0:
+            saver.save_checkpoint(current_step)
+
+        if loader_eval is not None and current_step % eval_interval == 0:
+            eval_metrics = validate_minimal(
+                model=model,
+                loader=loader_eval,
+                loss_fn=validate_loss_fn,
+                accuracy_fn=accuracy_fn,
+                logger=logger,
+                amp_autocast=amp_autocast,
+                prefetcher=prefetcher,
+                channels_last=channels_last,
+                seq2seq=seq2seq,
+                distributed=distributed,
+                world_size=world_size,
+                local_rank=local_rank,
+                log_interval=log_interval,
+            )
+
+            metrics = OrderedDict([
+                ('train_loss', losses_m.avg),
+                ('train_time', batch_time_m.sum),
+                ('train_data_time', data_time_m.sum),
+                ('train_model_time', batch_time_m.sum - data_time_m.sum),
+            ])
+            metrics.update(eval_metrics)
+
+            fname_summary = os.path.join(output_dir, 'summary.csv')
+            update_summary(
+                epoch=current_step, # TODO allow this to use step as name -- but will break old logs -- maybe new version? Or handle w/ args
+                metrics=eval_metrics,
+                filename=fname_summary,
+                write_header=not os.path.isfile(fname_summary),
+                log_wandb=log_wandb,
+            )
+
+        end = time.time()
+
+    if hasattr(optimizer, 'sync_lookahead'):
+        optimizer.sync_lookahead()
+
+    return current_step
+
+
 def validate(
         model: torch.nn.Module,
         loader: Iterable,
@@ -269,5 +436,96 @@ def validate(
         ('eval_' + acc_metric_1_name, acc_metric_1_m.avg),
         ('eval_' + acc_metric_2_name, acc_metric_2_m.avg),
         ])
+
+    return metrics
+
+
+def validate_minimal(
+        model: torch.nn.Module,
+        loader: Iterable,
+        loss_fn: torch.nn.Module,
+        accuracy_fn: Callable,
+        logger: logging.Logger,
+        amp_autocast=suppress,
+        log_suffix='',
+        prefetcher: bool = False,
+        channels_last: bool = False,
+        seq2seq: bool = False,
+        distributed: bool = False,
+        world_size: int = 1,
+        local_rank: int = 0,
+        log_interval: int = 50,
+        ): # pylint: disable=R0913, R0914, C0116
+    acc_metric_1_name, acc_metric_2_name = 'SeqAcc', 'TokenAcc'
+
+    batch_time_m = AverageMeter()
+    losses_m = AverageMeter()
+    acc_metric_1_m = AverageMeter()
+    acc_metric_2_m = AverageMeter()
+
+    model.eval()
+
+    end = time.time()
+    last_idx = len(loader) - 1
+    with torch.no_grad():
+        for batch_idx, (input, target) in enumerate(loader): # pylint: disable=W0622
+            last_batch = batch_idx == last_idx
+            if not prefetcher:
+                input = input.cuda()
+                target = target.cuda()
+            if channels_last:
+                input = input.contiguous(memory_format=torch.channels_last) # pylint: disable=E1101
+
+            with amp_autocast():
+                if seq2seq:
+                    # TODO perhaps add kwargs and pass one that is empty if not seq2seq
+                    # Note how the first token of each sequence (BoS) is not incldued.
+                    target_input = target[:, :-1]
+                    target_mask, target_padding_mask = create_mask(target_input, PAD_IDX, 'cuda')
+                    output = model(input, target_input, target_mask, target_padding_mask)
+                else:
+                    output = model(input)
+
+            loss = loss_fn(output, target)
+
+            if seq2seq:
+                # If Seq2Seq model skip initial BoS token for each sequence
+                acc_metric_1, acc_metric_2 = accuracy_fn(output, target[:, 1:])
+            else:
+                acc_metric_1, acc_metric_2 = accuracy_fn(output, target)
+
+            if distributed:
+                reduced_loss = reduce_tensor(loss.data, world_size)
+                acc_metric_1 = reduce_tensor(acc_metric_1, world_size)
+                acc_metric_2 = reduce_tensor(acc_metric_2, world_size)
+            else:
+                reduced_loss = loss.data
+
+            torch.cuda.synchronize()
+
+            losses_m.update(reduced_loss.item(), input.size(0))
+            acc_metric_1_m.update(acc_metric_1.item(), target.size(0))
+            acc_metric_2_m.update(acc_metric_2.item(), target.size(0))
+
+            batch_time_m.update(time.time() - end)
+            end = time.time()
+            if local_rank == 0 and (last_batch or batch_idx % log_interval == 0):
+                log_name = 'Test' + log_suffix
+                logger.info(
+                    '{0}: [{1:>4d}/{2}]  '
+                    'Time: {batch_time.val:.3f} ({batch_time.avg:.3f})  '
+                    'Loss: {loss.val:>7.4f} ({loss.avg:>6.4f})  '
+                    '{acc_metric_1_name}: {acc_metric_1_m.val:>7.4f} ({acc_metric_1_m.avg:>7.4f})  '
+                    '{acc_metric_2_name}: {acc_metric_2_m.val:>7.4f} ({acc_metric_2_m.avg:>7.4f})'.format(
+                        log_name, batch_idx, last_idx, batch_time=batch_time_m,
+                        loss=losses_m, acc_metric_1_name=acc_metric_1_name,
+                        acc_metric_2_name=acc_metric_2_name,
+                        acc_metric_1_m=acc_metric_1_m, acc_metric_2_m=acc_metric_2_m))
+
+    metrics = OrderedDict([
+        ('eval_loss', losses_m.avg),
+        ('eval_' + acc_metric_1_name, acc_metric_1_m.avg),
+        ('eval_' + acc_metric_2_name, acc_metric_2_m.avg),
+    ])
 
     return metrics

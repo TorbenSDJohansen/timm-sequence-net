@@ -27,7 +27,7 @@ __all__ = [
     'CharSeqSepSubsetFormatter',
     ]
 
-def construct_map(chars: List[str]) -> Tuple[Dict[str, int], Dict[int, str]]:
+def construct_map(chars: str | list[str]) -> Tuple[Dict[str, int], Dict[int, str]]:
     for char in chars:
         if not isinstance(char, str):
             raise ValueError(f'char-idx map keys must be str, got {char} from {chars}')
@@ -167,7 +167,6 @@ def clean_seq(
 
 
 class CharSeqFormatter(AbstractFormatter):
-    # Pre-initialization declaration to show guaranteed attribute existence
     format_seq = None
     clean_seq = None
 

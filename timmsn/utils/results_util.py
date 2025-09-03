@@ -26,7 +26,7 @@ def predict_sequence( # pylint: disable=R0914, R0912
         model,
         loader: torch.utils.data.DataLoader,
         retrieve_labels: bool,
-        ) -> (np.ndarray, np.ndarray, np.ndarray, np.ndarray or list):
+        ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray | list]:
     """
     Obtain the predictions of a model on a dataset as well as the estimated
     probabilities of the entire sequence (assuming independence, i.e. estimated
@@ -73,10 +73,10 @@ def predict_sequence( # pylint: disable=R0914, R0912
     probabilities = []
     labels = []
 
-    if hasattr(loader.dataset.parser, 'files'):
-        files = loader.dataset.parser.files
+    if hasattr(loader.dataset.reader, 'files'):
+        files = loader.dataset.reader.files
     else:
-        files = loader.dataset.parser.samples[:, 0]
+        files = loader.dataset.reader.samples[:, 0]
 
     for batch_idx, batch in enumerate(loader, start=1):
         if batch_idx % 10 == 0:
@@ -168,10 +168,10 @@ def predict_sequence_v2( # pylint: disable=R0913, R0914
     probabilities = []
     labels = []
 
-    if hasattr(loader.dataset.parser, 'files'):
-        files = loader.dataset.parser.files
+    if hasattr(loader.dataset.reader, 'files'):
+        files = loader.dataset.reader.files
     else:
-        files = loader.dataset.parser.samples[:, 0]
+        files = loader.dataset.reader.samples[:, 0]
 
     for batch_idx, (image, target) in enumerate(loader, start=1):
         if batch_idx % 10 == 0 or batch_idx == 1:
@@ -328,10 +328,10 @@ class PredictSequenceAR: # pylint: disable=R0903
         seq_prob = []
         labels = []
 
-        if hasattr(loader.dataset.parser, 'files'):
-            files = loader.dataset.parser.files
+        if hasattr(loader.dataset.reader, 'files'):
+            files = loader.dataset.reader.files
         else:
-            files = loader.dataset.parser.samples[:, 0]
+            files = loader.dataset.reader.samples[:, 0]
 
         for batch_idx, (image, target) in enumerate(loader, start=1):
             if batch_idx % 10 == 0 or batch_idx == 1:
@@ -449,10 +449,10 @@ class PredictSequenceCTC: # pylint: disable=R0903
         seq_prob = []
         labels = []
 
-        if hasattr(loader.dataset.parser, 'files'):
-            files = loader.dataset.parser.files
+        if hasattr(loader.dataset.reader, 'files'):
+            files = loader.dataset.reader.files
         else:
-            files = loader.dataset.parser.samples[:, 0]
+            files = loader.dataset.reader.samples[:, 0]
 
         for batch_idx, (image, target) in enumerate(loader, start=1):
             if batch_idx % 10 == 0 or batch_idx == 1:
@@ -503,8 +503,8 @@ def eval_sequence(
         targets: np.ndarray,
         preds: np.ndarray,
         seq_prob: np.ndarray,
-        threshold: float = None,
-        ) -> (float, float or None, float or None):
+        threshold: float | None = None,
+        ) -> tuple[float, float | None, float | None]:
     """
     Obtain the accuracy of predictions (over the entire sequence, i.e. all
     digits must be correct for a prediction to be counted as correct). Further,
@@ -560,12 +560,12 @@ def eval_sequence(
 
     seq_acc = np.mean(correct)
 
+    seq_acc_threshold = None
+    coverage_threshold = None
+
     if threshold is not None:
         seq_acc_threshold = np.mean(correct[seq_prob >= threshold])
         coverage_threshold = np.mean(seq_prob >= threshold)
-    else:
-        seq_acc_threshold = None
-        coverage_threshold = None
 
     return seq_acc, seq_acc_threshold, coverage_threshold
 
@@ -575,7 +575,7 @@ def coverage_acc_plot(
         preds: np.ndarray,
         seq_prob: np.ndarray,
         thresholds: np.ndarray,
-        fn_cov_acc_plot: str = None,
+        fn_cov_acc_plot: str | None = None,
         ):
     """
     Plot the coverage on the x-axis and the accuracy on the y-axis based on
@@ -643,7 +643,7 @@ def certainty_acc_plot(
         preds: np.ndarray,
         seq_prob: np.ndarray,
         thresholds: np.ndarray,
-        fn_cer_acc_plot: str = None,
+        fn_cer_acc_plot: str | None = None,
         ):
     """
     Plot the sequence probability on the x-axis and the accuracy on the y-axis.
@@ -704,7 +704,7 @@ def certainty_acc_plot(
 
 def multiple_coverage_acc_plot( # pylint: disable=R0914
         eval_dfs: dict,
-        fn_cov_acc_plot: str = None,
+        fn_cov_acc_plot: str | None = None,
         lower_coverage: float = 0.5,
         horizontal_bar: tuple = (98, 'Human performance'),
         ):
@@ -780,7 +780,7 @@ def multiple_coverage_acc_plot( # pylint: disable=R0914
 
 def multiple_certainty_acc_plot(
         eval_dfs: dict,
-        fn_cer_acc_plot: str = None,
+        fn_cer_acc_plot: str | None = None,
         lower_coverage: float = 0.5,
         horizontal_bar: tuple = (98, 'Human performance'),
         ):

@@ -61,7 +61,7 @@ def seq2seq_sequence_accuracy(
         output: Tensor,
         target: Tensor,
         pad_idx: int,
-        ) -> (Tensor, Tensor):
+        ) -> tuple[Tensor, Tensor]:
     """
     Calculate the sequence and token accuracies of a seq2seq-style output and
     target. In both calculations, all indexes of `target` that correspong to
