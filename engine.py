@@ -290,7 +290,8 @@ def train_one_epoch_minimal( # pylint: disable=R0913, R0914, R0912, R0915, C0116
             lr_scheduler.step_update(num_updates=current_step, metric=losses_m.avg)
 
         if saver is not None and current_step % save_interval == 0:
-            saver.save_checkpoint(current_step)
+            pseudo_score = current_step # We use a score increasing in steps to always save newest weights
+            saver.save_checkpoint(current_step, metric=pseudo_score)
 
         if loader_eval is not None and current_step % eval_interval == 0:
             eval_metrics = validate_minimal(
