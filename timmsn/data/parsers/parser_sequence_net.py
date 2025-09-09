@@ -12,7 +12,15 @@ import shutil
 import tarfile
 import types
 
-from typing import Any, Dict, List, Optional, Set, Tuple, TypeAlias, Union
+from typing import (
+    Any,
+    Dict,
+    List,
+    Optional,
+    Tuple,
+    TypeAlias,
+    Union,
+)
 
 import numpy as np
 
@@ -30,7 +38,7 @@ from timmsn.utils import (
     prepare_labels_tarball,
     prepare_fnames,
     prepare_fnames_tarball,
-    )
+)
 
 try:
     from sklearn.model_selection import train_test_split
@@ -65,6 +73,7 @@ def split_sample(
 class ParserSequenceNet(Parser):
     def __init__(self, samples: NDArray, nb_dropped: Optional[int] = None):
         super().__init__()
+        self.root = ''
         self.samples = samples
         self.nb_dropped = nb_dropped
 
@@ -518,6 +527,72 @@ def _check_dataset_cells(
     return dataset_cells_eval
 
 
+def gather_sqnet_arrays(
+        purpose: str,
+        dataset: str | list[str],
+        data_dir: str,
+        evalset: str = 'test',
+        dataset_structure: str = 'separate',
+        split: str | None = None,
+        verbose: int = 0,
+        dataset_cells: list[str] | None = None,
+        dataset_cells_eval: list[str] | None = None,
+        labels_subdir: str | list[str] = '',
+        ) -> tuple[NDArray, NDArray | None]:
+    split = purpose if split is None else split
+
+    assert {purpose, split}.issubset({'train', 'test'})
+
+    if verbose == 0:
+        print(f'Setting up `SeqNet-style` dataset(s) "{dataset}" from "{data_dir}". Split: "{split}".')
+
+    data_info = {}
+
+    dataset_cells_eval = _check_dataset_cells(
+        purpose=purpose,
+        dataset=dataset,
+        dataset_cells=dataset_cells,
+        dataset_cells_eval=dataset_cells_eval,
+        verbose=verbose,
+        )
+
+    data_info.update(_locate_data(
+        data_dir,
+        split,
+        dataset,
+        dataset_structure,
+        dataset_cells,
+        labels_subdir,
+    ))
+
+    labels_raw_train = prepare_labels(
+        cells=data_info['cells'],
+        root_labels=data_info['root_labels'],
+        root_images=data_info['root_images'],
+    )
+
+    if evalset == 'test':
+        data_info_test = data_info.copy()
+        data_info_test.update(_locate_data(
+            data_dir,
+            'test',
+            dataset,
+            dataset_structure,
+            dataset_cells_eval,
+            labels_subdir,
+        ))
+
+        labels_raw_eval = prepare_labels(
+            cells=data_info_test['cells'],
+            root_labels=data_info_test['root_labels'],
+            root_images=data_info_test['root_images'],
+        )
+    else:
+        labels_raw_eval = None
+
+    return labels_raw_train, labels_raw_eval
+
+
 def setup_sqnet_parser(
         purpose: str,
         dataset: Union[str, List[str]],
@@ -613,8 +688,82 @@ def setup_sqnet_parser(
         parser = _setup_sqnet_test_parser(data_info, verbose)
     elif purpose == 'predict':
         parser = _setup_sqnet_predict_parser(data_info)
+    else:
+        raise ValueError(f'`purpose` must be "train", "test", or "predict"')
 
     return parser, parser_eval, data_info['clean_pred'], num_classes
+
+
+def setup_sqnet_parser_from_arrays(
+        formatter_name: str,
+        fn_labels_train: str,
+        fn_labels_eval: str | None = None,
+        num_classes: Union[List[int], None] = None,
+        verbose: int = 0,
+        formatter_kwargs: Union[List[str], None] = None,
+        ): # TODO start of doc str
+    """
+
+    Returns
+    -------
+    parser : Instance of ParserSequenceNet
+        The parser for creating the dataset loader.
+    optional second parser : Instance of ParserSequenceNet or None
+        The optional second parser (used when training) or None.
+    clean_pred : FunctionType
+        Function to map formatted labels back to original format.
+    num_classes : List[int]
+        Number of classes for each element in sequence.
+
+    """
+    assert formatter_name is not None, 'must specify which formatter to use'
+
+    data_info = {}
+
+    data_info['transform_label'], data_info['clean_pred'], _num_classes = setup_formatter(
+        formatter_name=formatter_name,
+        formatter_kwargs=formatter_kwargs,
+        verbose=verbose,
+        )
+
+    if num_classes is None:
+        num_classes = _num_classes
+        if verbose == 0:
+            print(f'`--num-classes` not specified. Using formatter default: {_num_classes}')
+
+    if verbose == 0:
+        print(f'Loading "{fn_labels_train}".')
+
+    labels_raw_train = np.load(fn_labels_train, allow_pickle=True)
+
+    if fn_labels_eval is not None:
+        if verbose == 0:
+            print(f'Using "{fn_labels_eval}" for evaluation during training.')
+
+        labels_raw_eval = np.load(fn_labels_eval, allow_pickle=True)
+
+        parser_train = ParserSequenceNet.constructor(
+            labels_raw=labels_raw_train,
+            transform_to_label=data_info['transform_label'],
+            verbose=verbose,
+            )
+        parser_eval = ParserSequenceNet.constructor(
+            labels_raw=labels_raw_eval,
+            transform_to_label=data_info['transform_label'],
+            verbose=verbose,
+        )
+    else:
+        if verbose == 0:
+            print('Using a training split for evaluation during training.')
+
+        parser_train, parser_eval = ParserSequenceNet.constructor(
+            labels_raw=labels_raw_train,
+            transform_to_label=data_info['transform_label'],
+            verbose=verbose,
+            split=float(evalset[12:]),
+            )
+
+    return parser_train, parser_eval, data_info['clean_pred'], num_classes
 
 
 def _grab_predict_folders(req_folders: list, on_subfolders: bool):
