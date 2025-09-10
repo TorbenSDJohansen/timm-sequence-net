@@ -311,11 +311,15 @@ def train_one_epoch_minimal( # pylint: disable=R0913, R0914, R0912, R0915, C0116
             )
             model.train()
 
+            lrl = [param_group['lr'] for param_group in optimizer.param_groups]
+            lr = sum(lrl) / len(lrl) # pylint: disable=C0103
+
             metrics = OrderedDict([
                 ('train_loss', losses_m.avg),
-                ('train_time', batch_time_m.sum),
-                ('train_data_time', data_time_m.sum),
-                ('train_model_time', batch_time_m.sum - data_time_m.sum),
+                ('learning_rate', lr),
+                ('batch_time', batch_time_m.avg),
+                ('batch_data_time', data_time_m.avg),
+                ('batch_model_time', batch_time_m.avg - data_time_m.avg),
             ])
             metrics.update(eval_metrics)
 

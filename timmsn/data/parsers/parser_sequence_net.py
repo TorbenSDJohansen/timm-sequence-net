@@ -9,6 +9,7 @@ SequenceNet-like parser to prepare data.
 import io
 import os
 import shutil
+import sqlite3
 import tarfile
 import types
 
@@ -51,7 +52,7 @@ SplitSample: TypeAlias = Union[
     Tuple[NDArray, None],
     Tuple[None, NDArray],
     List[NDArray], # this is needed to appease `train_test_split`
-    ]
+]
 
 def split_sample(
         labels: NDArray,
@@ -89,7 +90,7 @@ class ParserSequenceNet(Parser):
         if basename:
             filename = os.path.basename(filename)
         elif not absolute:
-            filename = os.path.relpath(filename, self.root)
+            filename = os.path.relpath(filename, self.root) # TODO would we want to always avoid this?
         return filename
 
     def lower(self): # Hack to avoid lower casting issue in timm.data.dataset_factory pylint: disable=C0116
@@ -137,6 +138,72 @@ class ParserSequenceNet(Parser):
         labels_1, labels_2 = split_sample(labels, split)
 
         return cls(labels_1), cls(labels_2)
+
+
+class ParserSequenceNetFromDB(Parser):
+    def __init__(
+            self,
+            fn_labels: str,
+            transform_to_label: types.FunctionType,
+        ):
+        super().__init__()
+        self.root = ''
+        self.fn_labels = fn_labels
+        self.num_samples = self.get_num_samples()
+        self.transform_to_label = transform_to_label
+
+        self.con = None
+        self.cur = None
+
+    def get_num_samples(self, table: str = 'images') -> int:
+        con = sqlite3.connect(f'file:{self.fn_labels}?mode=ro', uri=True)
+        cur = con.cursor()
+        cur.execute(f'SELECT MAX(id) FROM {table}')
+        num_samples = cur.fetchone()[0] or 0
+        con.close()
+
+        return num_samples
+
+    def get_row(self, index):
+        if index < 0 or index >= self.num_samples:
+            raise IndexError("index out of range")
+        if self.con is None or self.cur is None:
+            self.con = sqlite3.connect(f"file:{self.fn_labels}?mode=ro", uri=True)
+            self.cur = self.con.cursor()
+        self.cur.execute("SELECT path, label FROM images WHERE id = ?", (index + 1,))
+        row = self.cur.fetchone()
+        if row is None:
+            raise IndexError("index out of range")
+        return row[0], row[1]
+
+    def __getitem__(self, index):
+        path, target = self.get_row(index)
+        return open(path, 'rb'), self.transform_to_label(target)
+
+    def __len__(self):
+        return self.num_samples
+
+    def _filename(self, index, basename=False, absolute=False):
+        filename, _ = self.get_row(index)
+
+        if basename:
+            filename = os.path.basename(filename)
+        elif not absolute:
+            filename = os.path.relpath(filename, self.root) # TODO would we want to always avoid this?
+
+        return filename
+
+    def lower(self): # Hack to avoid lower casting issue in timm.data.dataset_factory pylint: disable=C0116
+        return self
+
+    def startswith(self, argument): # Hack to avoid start swith issue in timm.data.dataset_factory pylint: disable=W0613, C0116
+        return False
+
+    def __getstate__(self):
+        state = dict(self.__dict__)
+        state['con'] = None
+        state['cur'] = None
+        return state
 
 
 class ParserTar(ParserSequenceNet):
@@ -689,27 +756,33 @@ def setup_sqnet_parser(
     elif purpose == 'predict':
         parser = _setup_sqnet_predict_parser(data_info)
     else:
-        raise ValueError(f'`purpose` must be "train", "test", or "predict"')
+        raise ValueError('`purpose` must be "train", "test", or "predict"')
 
     return parser, parser_eval, data_info['clean_pred'], num_classes
 
 
-def setup_sqnet_parser_from_arrays(
+def setup_sqnet_parser_from_db(
         formatter_name: str,
         fn_labels_train: str,
         fn_labels_eval: str | None = None,
         num_classes: Union[List[int], None] = None,
         verbose: int = 0,
         formatter_kwargs: Union[List[str], None] = None,
-        ): # TODO start of doc str
+        ):
     """
+    Set up sqnet-style parser(s) - two in the case of training, where an eval
+    parser is also returned. These are based on prepared label arrays, stored
+    in a data base, probably created through the `prepare_data.py`-CLI.
+
+    Also set up formatter. Further, if num_classes not specified, use formatter
+    default.
 
     Returns
     -------
-    parser : Instance of ParserSequenceNet
-        The parser for creating the dataset loader.
-    optional second parser : Instance of ParserSequenceNet or None
-        The optional second parser (used when training) or None.
+    parser_train : Instance of ParserSequenceNetFromDB
+        The parser for creating the train dataset loader.
+    parser_train_eval : Instance of ParserSequenceNetFromDB
+        The parser for creating the eval dataset loader.
     clean_pred : FunctionType
         Function to map formatted labels back to original format.
     num_classes : List[int]
@@ -724,7 +797,7 @@ def setup_sqnet_parser_from_arrays(
         formatter_name=formatter_name,
         formatter_kwargs=formatter_kwargs,
         verbose=verbose,
-        )
+    )
 
     if num_classes is None:
         num_classes = _num_classes
@@ -732,36 +805,22 @@ def setup_sqnet_parser_from_arrays(
             print(f'`--num-classes` not specified. Using formatter default: {_num_classes}')
 
     if verbose == 0:
-        print(f'Loading "{fn_labels_train}".')
-
-    labels_raw_train = np.load(fn_labels_train, allow_pickle=True)
+        print(f'Connecting to "{fn_labels_train}".')
 
     if fn_labels_eval is not None:
         if verbose == 0:
-            print(f'Using "{fn_labels_eval}" for evaluation during training.')
+            print(f'Connecting to "{fn_labels_eval}" for evaluation during training.')
 
-        labels_raw_eval = np.load(fn_labels_eval, allow_pickle=True)
-
-        parser_train = ParserSequenceNet.constructor(
-            labels_raw=labels_raw_train,
+        parser_train = ParserSequenceNetFromDB(
+            fn_labels=fn_labels_train,
             transform_to_label=data_info['transform_label'],
-            verbose=verbose,
             )
-        parser_eval = ParserSequenceNet.constructor(
-            labels_raw=labels_raw_eval,
+        parser_eval = ParserSequenceNetFromDB(
+            fn_labels=fn_labels_eval,
             transform_to_label=data_info['transform_label'],
-            verbose=verbose,
         )
     else:
-        if verbose == 0:
-            print('Using a training split for evaluation during training.')
-
-        parser_train, parser_eval = ParserSequenceNet.constructor(
-            labels_raw=labels_raw_train,
-            transform_to_label=data_info['transform_label'],
-            verbose=verbose,
-            split=float(evalset[12:]),
-            )
+        raise ValueError('Database approach does not handle splitting. Must specify `fn_labels_eval`')
 
     return parser_train, parser_eval, data_info['clean_pred'], num_classes
 

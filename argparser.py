@@ -55,6 +55,9 @@ nested:
             image2.{png, jpg, ...}
             ...
         ...
+-----------------
+prepared:
+    Refers to prepared path & label arrays from the `prepare_data.npy` CLI.
 '''
 
 def construct_parser(): # pylint: disable=R0915
@@ -79,7 +82,7 @@ def construct_parser(): # pylint: disable=R0915
     parser.add_argument('--dataset', '-d', metavar='NAME(s)', default='', nargs='+',
                         help='dataset name(s), i.e. name of folder within data_dir')
     parser.add_argument('--dataset-structure', type=str, default='separate',
-                        choices=['separate', 'nested'], help=HELP_STR_DATASET_STRUCTURE)
+                        choices=['separate', 'nested', 'prepared'], help=HELP_STR_DATASET_STRUCTURE)
 
     # TODO introduce *-notation and potentially load from file if file specified
     parser.add_argument('--dataset-cells', type=str, nargs='+', default=None,

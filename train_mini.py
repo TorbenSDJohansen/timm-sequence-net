@@ -3,6 +3,7 @@
 
 """
 
+import argparse
 import logging
 import math
 import os
@@ -59,6 +60,7 @@ from timmsn.data.parsers import (
     setup_sqnet_parser,
     setup_tarball_parser,
     setup_synthetic_parser,
+    setup_sqnet_parser_from_db,
     SynthParser,
     )
 from timmsn.data.formatters.constants import PAD_IDX
@@ -86,15 +88,24 @@ warnings.filterwarnings('always', category=DeprecationWarning, module='timmsn')
 torch.backends.cudnn.benchmark = True
 _logger = logging.getLogger('train') # pylint: disable=C0103
 
-def main(): # pylint: disable=R0914, R0912, R0915, C0116
-    setup_default_logging()
-    args, args_text = parse_args()
 
-    if len(args.dataset) == 1:
-        args.dataset = args.dataset[0]
+def dispath_setup_fn(args: argparse.Namespace):
+    if args.dataset_structure == 'prepared':
+        fn_labels_train = os.path.join(args.data_dir, 'train_labels.db')
 
-    if args.formatter is None:
-        raise ValueError('Must provide value for option --formatter.')
+        fn_labels_eval = os.path.join(args.data_dir, 'eval_labels.db')
+        fn_labels_eval = fn_labels_eval if os.path.isfile(fn_labels_eval) else None
+
+        parser_train, parser_eval, clean_pred, num_classes = setup_sqnet_parser_from_db(
+            formatter_name=args.formatter,
+            fn_labels_train=fn_labels_train,
+            fn_labels_eval=fn_labels_eval,
+            num_classes=args.num_classes,
+            verbose=args.local_rank,
+            formatter_kwargs=args.formatter_kwargs,
+        )
+
+        return parser_train, parser_eval, clean_pred, num_classes
 
     if isinstance(args.dataset, str) and args.dataset.startswith('synthetic'):
         setup_fn = setup_synthetic_parser
@@ -117,18 +128,35 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         dataset_cells=args.dataset_cells,
         dataset_cells_eval=args.dataset_cells_eval,
         labels_subdir=args.labels_subdir,
-        )
+    )
+
+    return parser_train, parser_eval, clean_pred, num_classes
+
+
+def main(): # pylint: disable=R0914, R0912, R0915, C0116
+    setup_default_logging()
+    args, args_text = parse_args()
+
+    if len(args.dataset) == 1:
+        args.dataset = args.dataset[0]
+
+    if args.formatter is None:
+        raise ValueError('Must provide value for option --formatter.')
+
+    parser_train, parser_eval, clean_pred, num_classes = dispath_setup_fn(args)
 
     args.num_classes = num_classes
     assert args.num_classes is not None
 
     args.prefetcher = not args.no_prefetcher
     args.distributed = False
+
     if 'WORLD_SIZE' in os.environ:
         args.distributed = int(os.environ['WORLD_SIZE']) > 1
+
     args.device = 'cuda:0'
     args.world_size = 1
-    args.rank = 0  # global rank
+    args.rank = 0 # global rank
     if args.distributed:
         args.device = 'cuda:%d' % args.local_rank
         torch.cuda.set_device(args.local_rank)
@@ -165,7 +193,6 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         pretrained=args.pretrained,
         num_classes=args.num_classes,
         drop_rate=args.drop,
-        drop_connect_rate=args.drop_connect,  # DEPRECATED, use drop_path
         drop_path_rate=args.drop_path,
         drop_block_rate=args.drop_block,
         global_pool=args.gp,
@@ -178,6 +205,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         classifier_name=args.classifier,
         tl_from_input_size=args.tl_from_input_size,
         )
+
     if args.num_classes is None:
         assert hasattr(model, 'num_classes'), 'Model must have `num_classes` attr if not set on cmd line/config.'
         args.num_classes = model.num_classes
