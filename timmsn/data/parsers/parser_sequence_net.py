@@ -164,16 +164,20 @@ class ParserSequenceNetFromDB(Parser):
 
         return num_samples
 
-    def get_row(self, index):
+    def get_row(self, index) -> tuple[str, str]:
         if index < 0 or index >= self.num_samples:
             raise IndexError("index out of range")
+
         if self.con is None or self.cur is None:
             self.con = sqlite3.connect(f"file:{self.fn_labels}?mode=ro", uri=True)
             self.cur = self.con.cursor()
+
         self.cur.execute("SELECT path, label FROM images WHERE id = ?", (index + 1,))
         row = self.cur.fetchone()
+
         if row is None:
             raise IndexError("index out of range")
+
         return row[0], row[1]
 
     def __getitem__(self, index):
