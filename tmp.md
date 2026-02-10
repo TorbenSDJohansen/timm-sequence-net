@@ -71,33 +71,6 @@ foreach ($folder in $folders) {
 
 ## Last name
 
-Test run, single state (WY)
-```
-python predict.py --config Z:\faellesmappe\tsdj\timmsn\dev-3.0\namelast-1940-db/args.yaml --checkpoint Z:\faellesmappe\tsdj\timmsn\dev-3.0\namelast-1940-db/last.pth.tar --output T:\data\trancriptions\1940\namelast\wy -b 512 --predict-folders T:\storage\wy\minipics --predict-on-subfolders
-```
-
-TEST run, All states (one by one), but just one name-1
-```
-$folders = Get-ChildItem -Path 'T:\storage' -Directory
-
-foreach ($folder in $folders) {
-    if ($folder.Name -eq '1930') {
-        Write-Host "Skipping folder: $($folder.FullName)"
-        continue
-    }
-
-    # Get the state code from the folder name
-    $stateName = $folder.Name
-
-    # Construct the paths using the state name variable
-    $inDir = "T:\storage\$stateName\minipics\name-1"
-    $outDir = "T:\data\trancriptions\1940\namelast\$stateName"
-
-    Write-Host "Processing folder: $stateName"
-    python predict.py --config Z:\faellesmappe\tsdj\timmsn\dev-3.0\namelast-1940-db/args.yaml --checkpoint Z:\faellesmappe\tsdj\timmsn\dev-3.0\namelast-1940-db/last.pth.tar --output `"$outDir`" -b 512 --predict-folders `"$inDir`"
-}
-```
-
 All states (one by one)
 ```
 $folders = Get-ChildItem -Path 'T:\storage' -Directory
