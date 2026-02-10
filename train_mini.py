@@ -187,7 +187,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     elif args.initial_checkpoint: # And no sense 2x load here either
         args.pretrained = False
 
-    model = create_model_v2(
+    model: torch.nn.Module = create_model_v2(
         args.model,
         sqnet_version=args.sqnet_version,
         pretrained=args.pretrained,
@@ -228,7 +228,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
     # enable split bn (separate bn stats per batch-portion)
     if args.split_bn:
         assert num_aug_splits > 1 or args.resplit
-        model = convert_splitbn_model(model, max(num_aug_splits, 2))
+        model: torch.nn.Module = convert_splitbn_model(model, max(num_aug_splits, 2))
 
     # move model to GPU, enable channels last layout if set
     model.cuda()
@@ -421,7 +421,7 @@ def main(): # pylint: disable=R0914, R0912, R0915, C0116
         if clean_pred is None:
             raise ValueError('clean_pred cannot be None when specifying --initial-log')
 
-        initial_log(
+        initial_log( # FIXME this does not work with the DB approach, probably because MontageMaker assumes certain things exists which is not initialized yet (but perhaps gets initialized in the first iter call?). Could also be something else, such as implicitly assuming .samples exists
             args, output_dir, loader_train, loader_eval, clean_pred,
             log_wandb=args.log_wandb and has_wandb,
             )
