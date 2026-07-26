@@ -3,9 +3,8 @@ Extension of [PyTorch Image Models](https://github.com/huggingface/pytorch-image
 
 - [Introduction](#introduction)
 - [Clone Repository and Prepare Environment](#clone-repository-and-prepare-environment)
-- [Train, Validation, Inference Scripts](#train-evaluation-prediction-scripts)
-- [TODO](#todo)
-- [License](#licenses)
+- [Train, Validation, Inference Scripts](#train-evaluation-and-prediction-scripts)
+- [License](#license)
 - [Citing](#citing)
 
 ## Introduction
@@ -25,11 +24,11 @@ To get started, first clone the repository locally:
 git clone https://github.com/TorbenSDJohansen/timm-sequence-net
 ```
 
-Then prepare an environment (here using conda and the name `timmsn`):
+Then prepare an environment (here using conda and the name `timmsn`, with CUDA 12.6):
 ```
 conda create -n timmsn numpy pandas pillow scikit-learn opencv matplotlib pyyaml
 conda activate timmsn
-conda install pytorch torchvision torchaudio cudatoolkit=11.3 -c pytorch
+pip install install torch torchvision --index-url https://download.pytorch.org/whl/cu126
 pip install imutils timm
 ```
 
@@ -48,50 +47,24 @@ Note that [`cfgs/`](cfgs/) provides some default configuration files; you can sp
 The following example deals with handwritten name transcription, using the [HANA Database](https://www.kaggle.com/datasets/sdusimonwittrock/hana-database) ([paper](https://www.sciencedirect.com/science/article/pii/S0014498322000511), [GitHub](https://github.com/TorbenSDJohansen/HANA)).
 Simply download the database and run the following command to train a seq2seq ViT-based model to transcribe last names using 2x GPUs:
 ```
-python -m torch.distributed.launch --nproc_per_node=2 train.py ^
---formatter lastword ^
---experiment EXPERIMENT-FOLDER-NAME ^
---output path/to/output/folder ^
---input-size 3 80 522 ^
---epochs 90 ^
---data_dir path/to/HANA/database ^
---dataset HANA ^
---config ./cfgs/deit3_b_s2s.yaml
+python -m torch.distributed.launch --nproc_per_node=2 train.py --formatter lastword --experiment EXPERIMENT-FOLDER-NAME --output path/to/output/folder --input-size 3 80 522 --epochs 90 --data_dir path/to/HANA/database --dataset HANA --config ./cfgs/deit3_b_s2s.yaml
 ```
 The [configuration file used](cfgs/deit3_b_s2s.yaml) results in a [DeiT III](https://arxiv.org/abs/2204.07118)-based model (specifically, a ViT-B model pre-trained on IN21k -> IN1k) as the encoder and uses a transformer decoder to transcribe the content of the image.
 Note that, by default, the test split of a dataset will be used to evaluate the model after each epoch.
 To instead use, e.g., five percent of the training split, you can specify `--evalset train-split-0.05`.
 
-Using a configuration file is not required and is only meant as a convinience.
+Using a configuration file is not required and is only meant as a convenience.
 The above model can also be created by directly specifying all arguments (e.g., `--classifier seq2seq_l3_h8_512`).
 
 To evaluate the model on the test split run the following command:
 ```
-python evaluate.py ^
---config path/to/output/folder/EXPERIMENT-FOLDER-NAME/args.yaml ^
---checkpoint path/to/output/folder/EXPERIMENT-FOLDER-NAME/last.pth.tar ^
---output path/to/eval/output
+python evaluate.py --config path/to/output/folder/EXPERIMENT-FOLDER-NAME/args.yaml --checkpoint path/to/output/folder/EXPERIMENT-FOLDER-NAME/last.pth.tar --output path/to/eval/output
 ```
 
 To use the model to transcribe images in some folder `path/to/new/images` run the following command:
 ```
-python predict.py ^
---config path/to/output/folder/EXPERIMENT-FOLDER-NAME/args.yaml ^
---checkpoint path/to/output/folder/EXPERIMENT-FOLDER-NAME/last.pth.tar ^
---output path/to/transcription/output ^
---predict-folders path/to/new/images
+python predict.py --config path/to/output/folder/EXPERIMENT-FOLDER-NAME/args.yaml --checkpoint path/to/output/folder/EXPERIMENT-FOLDER-NAME/last.pth.tar --output path/to/transcription/output --predict-folders path/to/new/images
 ```
-
-## TODO
-
-- [ ] Parsers: Allow for .csv or similar, where one column of each element in sequence, as labels.
-- [ ] Results for comparing/benchmarking models. Maybe suite of (b)datasets.
-- [ ] Transfer learning from our datasets. Idea: Add new models with `timm` model registry, and then point to our weights.
-- [ ] Transfer learning experiments: Which learning rate, how many steps, disable weight decay, disable or lower other regularization, disable or lower augmentation? See EfficientNetV2 paper as starting point.
-- [ ] (Maybe) Some of way controlling training length and potentially length of warmup by specifying number of steps. Not too difficult to do approximately, provided OK to use this only to implicitly control current epochs args. This is useful if using, e.g., fixed 10k steps TL settings.
-- [ ] Consider if imutils is truly needed or can be removed. Believe only used in MontageMaker.
-- [ ] Tests: (1) Losses, (2) formatters, (3) load data and check some, (4) ...
-- [ ] (From BYU-packages) Add arg to control image file types and gracefully (adding .root attr) handle corrupt image files.
 
 ## License
 The code is licensed under Apache 2.0.
@@ -104,10 +77,10 @@ If you want to cite this repository, you can use the BibTeX below.
 ### BibTeX
 
 ```bibtex
-@misc{tsdj2023timmsn,
+@misc{tsdj2026timmsn,
   author = {Torben Skov Dyg Johansen},
   title = {timm-sequence-net},
-  year = {2023},
+  year = {2026},
   publisher = {GitHub},
   journal = {GitHub repository},
   howpublished = {\url{https://github.com/TorbenSDJohansen/timm-sequence-net}}
