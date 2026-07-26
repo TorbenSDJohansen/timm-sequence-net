@@ -4,7 +4,6 @@ Extension of [PyTorch Image Models](https://github.com/huggingface/pytorch-image
 - [Introduction](#introduction)
 - [Clone Repository and Prepare Environment](#clone-repository-and-prepare-environment)
 - [Train, Validation, Inference Scripts](#train-evaluation-prediction-scripts)
-- [TODO](#todo)
 - [License](#licenses)
 - [Citing](#citing)
 
@@ -82,17 +81,6 @@ python predict.py ^
 --predict-folders path/to/new/images
 ```
 
-## TODO
-
-- [ ] Parsers: Allow for .csv or similar, where one column of each element in sequence, as labels.
-- [ ] Results for comparing/benchmarking models. Maybe suite of (b)datasets.
-- [ ] Transfer learning from our datasets. Idea: Add new models with `timm` model registry, and then point to our weights.
-- [ ] Transfer learning experiments: Which learning rate, how many steps, disable weight decay, disable or lower other regularization, disable or lower augmentation? See EfficientNetV2 paper as starting point.
-- [ ] (Maybe) Some of way controlling training length and potentially length of warmup by specifying number of steps. Not too difficult to do approximately, provided OK to use this only to implicitly control current epochs args. This is useful if using, e.g., fixed 10k steps TL settings.
-- [ ] Consider if imutils is truly needed or can be removed. Believe only used in MontageMaker.
-- [ ] Tests: (1) Losses, (2) formatters, (3) load data and check some, (4) ...
-- [ ] (From BYU-packages) Add arg to control image file types and gracefully (adding .root attr) handle corrupt image files.
-
 ## License
 The code is licensed under Apache 2.0.
 
@@ -104,10 +92,10 @@ If you want to cite this repository, you can use the BibTeX below.
 ### BibTeX
 
 ```bibtex
-@misc{tsdj2023timmsn,
+@misc{tsdj2026timmsn,
   author = {Torben Skov Dyg Johansen},
   title = {timm-sequence-net},
-  year = {2023},
+  year = {2026},
   publisher = {GitHub},
   journal = {GitHub repository},
   howpublished = {\url{https://github.com/TorbenSDJohansen/timm-sequence-net}}
