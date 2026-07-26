@@ -3,8 +3,8 @@ Extension of [PyTorch Image Models](https://github.com/huggingface/pytorch-image
 
 - [Introduction](#introduction)
 - [Clone Repository and Prepare Environment](#clone-repository-and-prepare-environment)
-- [Train, Validation, Inference Scripts](#train-evaluation-prediction-scripts)
-- [License](#licenses)
+- [Train, Validation, Inference Scripts](#train-evaluation-and-prediction-scripts)
+- [License](#license)
 - [Citing](#citing)
 
 ## Introduction
@@ -24,11 +24,11 @@ To get started, first clone the repository locally:
 git clone https://github.com/TorbenSDJohansen/timm-sequence-net
 ```
 
-Then prepare an environment (here using conda and the name `timmsn`):
+Then prepare an environment (here using conda and the name `timmsn`, with CUDA 12.6):
 ```
 conda create -n timmsn numpy pandas pillow scikit-learn opencv matplotlib pyyaml
 conda activate timmsn
-conda install pytorch torchvision torchaudio cudatoolkit=11.3 -c pytorch
+pip install install torch torchvision --index-url https://download.pytorch.org/whl/cu126
 pip install imutils timm
 ```
 
@@ -47,38 +47,23 @@ Note that [`cfgs/`](cfgs/) provides some default configuration files; you can sp
 The following example deals with handwritten name transcription, using the [HANA Database](https://www.kaggle.com/datasets/sdusimonwittrock/hana-database) ([paper](https://www.sciencedirect.com/science/article/pii/S0014498322000511), [GitHub](https://github.com/TorbenSDJohansen/HANA)).
 Simply download the database and run the following command to train a seq2seq ViT-based model to transcribe last names using 2x GPUs:
 ```
-python -m torch.distributed.launch --nproc_per_node=2 train.py ^
---formatter lastword ^
---experiment EXPERIMENT-FOLDER-NAME ^
---output path/to/output/folder ^
---input-size 3 80 522 ^
---epochs 90 ^
---data_dir path/to/HANA/database ^
---dataset HANA ^
---config ./cfgs/deit3_b_s2s.yaml
+python -m torch.distributed.launch --nproc_per_node=2 train.py --formatter lastword --experiment EXPERIMENT-FOLDER-NAME --output path/to/output/folder --input-size 3 80 522 --epochs 90 --data_dir path/to/HANA/database --dataset HANA --config ./cfgs/deit3_b_s2s.yaml
 ```
 The [configuration file used](cfgs/deit3_b_s2s.yaml) results in a [DeiT III](https://arxiv.org/abs/2204.07118)-based model (specifically, a ViT-B model pre-trained on IN21k -> IN1k) as the encoder and uses a transformer decoder to transcribe the content of the image.
 Note that, by default, the test split of a dataset will be used to evaluate the model after each epoch.
 To instead use, e.g., five percent of the training split, you can specify `--evalset train-split-0.05`.
 
-Using a configuration file is not required and is only meant as a convinience.
+Using a configuration file is not required and is only meant as a convenience.
 The above model can also be created by directly specifying all arguments (e.g., `--classifier seq2seq_l3_h8_512`).
 
 To evaluate the model on the test split run the following command:
 ```
-python evaluate.py ^
---config path/to/output/folder/EXPERIMENT-FOLDER-NAME/args.yaml ^
---checkpoint path/to/output/folder/EXPERIMENT-FOLDER-NAME/last.pth.tar ^
---output path/to/eval/output
+python evaluate.py --config path/to/output/folder/EXPERIMENT-FOLDER-NAME/args.yaml --checkpoint path/to/output/folder/EXPERIMENT-FOLDER-NAME/last.pth.tar --output path/to/eval/output
 ```
 
 To use the model to transcribe images in some folder `path/to/new/images` run the following command:
 ```
-python predict.py ^
---config path/to/output/folder/EXPERIMENT-FOLDER-NAME/args.yaml ^
---checkpoint path/to/output/folder/EXPERIMENT-FOLDER-NAME/last.pth.tar ^
---output path/to/transcription/output ^
---predict-folders path/to/new/images
+python predict.py --config path/to/output/folder/EXPERIMENT-FOLDER-NAME/args.yaml --checkpoint path/to/output/folder/EXPERIMENT-FOLDER-NAME/last.pth.tar --output path/to/transcription/output --predict-folders path/to/new/images
 ```
 
 ## License
