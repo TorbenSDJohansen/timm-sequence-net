@@ -131,7 +131,7 @@ def train_one_epoch( # pylint: disable=R0913, R0914, R0912, R0915, C0116
                     'Data: {data_time.val:.3f} ({data_time.avg:.3f})'.format(
                         epoch,
                         batch_idx, last_idx,
-                        100. * batch_idx / last_idx,
+                        100. if last_batch else 100. * batch_idx / last_idx,
                         loss=losses_m,
                         batch_time=batch_time_m,
                         rate=input.size(0) * args.world_size / batch_time_m.val,
