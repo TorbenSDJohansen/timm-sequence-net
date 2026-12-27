@@ -4,6 +4,8 @@
 """
 
 
+import math
+
 import torch.utils.data
 
 import numpy as np
@@ -126,6 +128,18 @@ def create_loader(
         use_multi_epochs_loader=False,
         persistent_workers=True,
 ):
+    # Both training loaders drop incomplete batches. DistributedSampler pads
+    # the dataset so each process gets the same number of samples.
+    if is_training and not isinstance(dataset, torch.utils.data.IterableDataset):
+        samples = len(dataset)
+        if distributed:
+            samples = math.ceil(samples / torch.distributed.get_world_size())
+        if samples < batch_size:
+            raise ValueError(
+                f'Training has {samples} samples per process, fewer than --batch-size {batch_size}. '
+                'Reduce --batch-size or add more training samples.'
+            )
+
     if not resize_method:
         return timm_create_loader(
             dataset,
